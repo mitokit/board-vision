@@ -1,0 +1,27 @@
+# XcodeGen project file: run `xcodegen` in this folder to make BoardCam.xcodeproj.
+# (brew install xcodegen). Or follow the manual steps in README.md.
+name: BoardCam
+options:
+  bundleIdPrefix: org.mitokit
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  BoardCam:
+    type: application
+    platform: iOS
+    sources: [BoardCam]
+    info:
+      path: BoardCam/Info.plist
+      properties:
+        CFBundleDisplayName: BoardCam
+        NSCameraUsageDescription: "BoardCam uses the camera to see the chessboard and follow the game."
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UIRequiredDeviceCapabilities: [arkit]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.mitokit.boardcam
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"

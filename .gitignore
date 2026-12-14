@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.mp4
+*.mov
+.pytest_cache/
+ios/*.xcodeproj/
+ios/BoardCam/Info.plist

@@ -47,15 +47,38 @@ class Lean:
         return mx * k, my * k
 
 
+def _mosaic(img, x, y, seed):
+    """An inlaid star tile like the 16 Dec real board: a framed square with a rotated square and a pinwheel,
+    different on every square (fixed by seed, so it never changes during a game)."""
+    rng = np.random.default_rng(seed)
+    light, dark = (205, 225, 238), (60, 70, 90)
+    m, h = 12, SQ // 2
+    cv2.rectangle(img, (x + m, y + m), (x + SQ - m, y + SQ - m), dark, 3)
+    cx, cy = x + h, y + h
+    rad = h - m - 4
+    diamond = np.int32([[cx, cy - rad], [cx + rad, cy], [cx, cy + rad], [cx - rad, cy]])
+    cv2.fillPoly(img, [diamond], light if rng.random() < .5 else (150, 175, 200))
+    turn = rng.integers(0, 4)
+    for i in range(4):
+        a = (i + turn) * np.pi / 2
+        p1 = (int(cx + rad * .9 * np.cos(a)), int(cy + rad * .9 * np.sin(a)))
+        p2 = (int(cx + rad * .5 * np.cos(a + .9)), int(cy + rad * .5 * np.sin(a + .9)))
+        cv2.fillPoly(img, [np.int32([[cx, cy], p1, p2])], dark if i % 2 == 0 else (110, 120, 140))
+
+
 def draw_top(board: chess.Board, lifted: int | None = None, held_at: tuple | None = None, held=None,
-             lean: Lean | None = None) -> np.ndarray:
+             lean: Lean | None = None, pattern: bool = False) -> np.ndarray:
     img = np.zeros((SIDE, SIDE, 3), np.uint8)
     img[:] = BORDER
     for r in range(8):
         for c in range(8):
             col = LIGHT if (r + c) % 2 == 0 else DARK
             x, y = BORD + c * SQ, BORD + r * SQ
-            img[y:y + SQ, x:x + SQ] = col
+            img[y:y + SQ, x:x + SQ] = (176, 200, 222) if pattern else col
+            if pattern:
+                cv2.rectangle(img, (x, y), (x + SQ - 1, y + SQ - 1), (40, 45, 55), 4)   # inlaid frame round every square
+                if (r + c) % 2:
+                    _mosaic(img, x, y, r * 8 + c)
     items = [(sq, p) for sq, p in board.piece_map().items() if sq != lifted]
     if lean is None:
         for sq, p in items:
@@ -138,7 +161,8 @@ def compose(bg: np.ndarray, tops: list[np.ndarray], places: list[Placement], han
 
 def render_games(path: str, games: list[list[str]], fps: int = 10, size=(1280, 720),
                  places: list[Placement] | None = None, seed: int = 3, hold: int = 0,
-                 light_drift: float = 0.0, leans: list[Lean] | None = None, hand_scale: float = 1.0) -> dict:
+                 light_drift: float = 0.0, leans: list[Lean] | None = None, hand_scale: float = 1.0,
+                 pattern: bool = False) -> dict:
     """Write a video of one or more games played move by move. Returns the true moves.
 
     hold: frames the hand stays completely still over the board mid-move (a hard case).
@@ -157,7 +181,7 @@ def render_games(path: str, games: list[list[str]], fps: int = 10, size=(1280, 7
     vw = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
 
     def still(n):
-        tops = [draw_top(b, lean=ln) for b, ln in zip(boards, lns)]
+        tops = [draw_top(b, lean=ln, pattern=pattern) for b, ln in zip(boards, lns)]
         drift = 1.0 + light_drift * ply / max(longest, 1)
         for _ in range(n):
             vw.write(compose(bg, tops, places, [], rng, light * drift, hand_scale))
@@ -174,14 +198,14 @@ def render_games(path: str, games: list[list[str]], fps: int = 10, size=(1280, 7
                 truths[i].append(boards[i].san(mv))
                 plans.append((i, mv))
         drift = 1.0 + light_drift * ply / max(longest, 1)
-        _animate(vw, bg, boards, places, plans, rng, light * drift, fps, hold, lns, hand_scale)
+        _animate(vw, bg, boards, places, plans, rng, light * drift, fps, hold, lns, hand_scale, pattern)
         still(int(1.0 * fps))
         ply += 1
     vw.release()
     return {"fps": fps, "games": truths}
 
 
-def _animate(vw, bg, boards, places, plans, rng, light, fps, hold=0, lns=None, hand_scale=1.0):
+def _animate(vw, bg, boards, places, plans, rng, light, fps, hold=0, lns=None, hand_scale=1.0, pattern=False):
     """Hand comes in from the near edge, picks up, carries, puts down, leaves."""
     steps = int(1.2 * fps)
     pushed: set[int] = set()
@@ -191,7 +215,7 @@ def _animate(vw, bg, boards, places, plans, rng, light, fps, hold=0, lns=None, h
         for i, b in enumerate(boards):
             plan = next((p for p in plans if p[0] == i), None)
             if plan is None:
-                tops.append(draw_top(b, lean=lns[i] if lns else None))
+                tops.append(draw_top(b, lean=lns[i] if lns else None, pattern=pattern))
                 hands.append(None)
                 continue
             mv = plan[1]
@@ -209,7 +233,7 @@ def _animate(vw, bg, boards, places, plans, rng, light, fps, hold=0, lns=None, h
                     b.push(mv)
                     pushed.add(i)
             # the rook moves too when castling: draw the board as after the move once the king is down
-            tops.append(draw_top(b, lifted=lifted, lean=lns[i] if lns else None))
+            tops.append(draw_top(b, lifted=lifted, lean=lns[i] if lns else None, pattern=pattern))
             hp = pl.to_frame(pos)
             ep = pl.to_frame(edge + np.array([0, 300.0]))
             hands.append((hp, ep, carried))

@@ -55,9 +55,9 @@ def layout(n: int, height: float, gap: float | None = None) -> dict:
 
 
 def run_one(args) -> dict:
-    n, height, gap = args
+    n, height, gap, pattern, mode = args
     lay = layout(n, height, gap)
-    out = {"boards": n, "height_m": height, **{k: v for k, v in lay.items() if k not in ("xs", "ppm")}}
+    out = {"boards": n, "height_m": height, "pattern": pattern, "mode": mode, **{k: v for k, v in lay.items() if k not in ("xs", "ppm")}}
     if not lay["fits"]:
         return out
     rng = np.random.default_rng(int(height * 100) + n)
@@ -73,12 +73,13 @@ def run_one(args) -> dict:
     games = [SAMPLE_GAMES[i % len(SAMPLE_GAMES)] for i in range(n)]
     path = os.path.join(tempfile.mkdtemp(prefix="cap-"), "v.mp4")
     truth = render_games(path, games, size=(W, H), places=places, leans=leans,
-                         hand_scale=SQUARE_M * lay["ppm"] / 53.0, seed=7 + n)
+                         hand_scale=SQUARE_M * lay["ppm"] / 53.0, seed=7 + n, pattern=pattern)
     t0 = time.perf_counter()
     # the tracker wants the corners of the 8x8 squares, not the board's outer edge
     inner = [[list(pl.to_frame(pt)) for pt in ((BORD, BORD), (SIDE - BORD, BORD), (SIDE - BORD, SIDE - BORD), (BORD, SIDE - BORD))]
              for pl in places]
-    res = track_video(path, corners=inner)
+    from boardvision.tracker import TrackerConfig
+    res = track_video(path, corners=inner, cfg=TrackerConfig(mode=mode))
     secs = time.perf_counter() - t0
     per = []
     for b, want in zip(res["boards"], truth["games"]):
@@ -100,9 +101,11 @@ def main() -> None:
     ap.add_argument("--heights", default="1.0,1.4,1.8,2.2")
     ap.add_argument("--boards", default="1,2,3,4")
     ap.add_argument("--gap", type=float, default=GAP_M, help="metres between boards")
+    ap.add_argument("--pattern", action="store_true", help="inlaid star squares, like the 16 Dec real board")
+    ap.add_argument("--mode", default="change", help="tracker mode: change or look")
     ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "results", "capacity.json"))
     a = ap.parse_args()
-    jobs = [(n, float(h), a.gap) for h in a.heights.split(",") for n in map(int, a.boards.split(","))]
+    jobs = [(n, float(h), a.gap, a.pattern, a.mode) for h in a.heights.split(",") for n in map(int, a.boards.split(","))]
     with Pool(2) as pool:
         rows = pool.map(run_one, jobs)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)

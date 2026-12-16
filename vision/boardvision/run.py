@@ -59,7 +59,7 @@ def track_video(video_path: str, corners: list | None = None, max_boards: int = 
     trackers = []
     for q in quads:
         t = BoardTracker(cfg=cfg or TrackerConfig())
-        t.start(q.warp(frame, SIZE), 0.0)
+        t.start(q.warp(frame, SIZE), 0.0, ring=q.warp_with_margin(frame, SIZE))
         trackers.append(t)
     writer = None
     if annotate:
@@ -74,7 +74,7 @@ def track_video(video_path: str, corners: list | None = None, max_boards: int = 
         t = n / fps
         last = []
         for i, (q, tr) in enumerate(zip(quads, trackers)):
-            ev = tr.update(q.warp(frame, SIZE), t)
+            ev = tr.update(q.warp(frame, SIZE), t, ring=q.warp_with_margin(frame, SIZE))
             if ev and verbose:
                 print(f"board {i + 1}  {t:6.1f}s  {ev.ply:3d}. {ev.san}  (cost {ev.cost:.2f})")
             last.append(tr.moves[-1].san if tr.moves else "")

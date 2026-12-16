@@ -84,6 +84,26 @@ HANDS-ON on one still photo (2576 x 2119, warm indoor light), inlaid Syrian-styl
   and then on real video.
 - The plain folding board in the same photo (no pieces) could not be tested.
 
+### Change-based reading (built 16 Dec, now the default)
+
+The tracker now compares each square with how that same square looked at the last still moment, scores every
+legal move by whether exactly its squares changed, and flags the rest for a referee ("no legal move fits:
+illegal move or misread", "two moves fit almost equally", "promotion: confirm the piece"). An edge watch holds
+reading while an arm crosses the board's edge on a player's side (the rank 1 and rank 8 edges), so neighbouring
+boards' hands do not hold it up. The old reader stays as `TrackerConfig(mode="look")`.
+
+HANDS-ON, drawn videos, three boards touching (`python3 -m experiments.capacity --boards 3 --gap 0.02 ...`):
+
+| Lens above table | Plain boards, old reader | Plain, new reader | Inlaid-style boards, old | Inlaid-style, new |
+|---|---|---|---|---|
+| 1.5 m | 2 of 3 (third lost only its last move) | 2 of 3 (one lost from move 4) | 3 of 3 | 2 of 3 (one lost from move 4) |
+| 1.8 m | 2 of 3 (third lost only its last move) | **3 of 3** | 3 of 3 | **3 of 3** |
+| 2.1 m | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+
+`python3 -m pytest -q tests`: 6 passed. Reading (GENERATED): the drawn inlay is easier than the real one (the old
+reader managed it here but got 56 of 64 on the real photo), so the real test is video of the real board. The
+new reader at 1.8 m is the planning height for the rig: about 2.55 m above the floor at a normal table.
+
 ## First real test (no app needed)
 
 1. Phone straight above the board, about 50 to 70 cm up (a shelf, a tripod, or the phone on two piles of books

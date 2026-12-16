@@ -32,6 +32,14 @@ class BoardQuad:
     def warp(self, frame: np.ndarray, size: int = 640) -> np.ndarray:
         return cv2.warpPerspective(frame, self.homography(size), (size, size))
 
+    def warp_with_margin(self, frame: np.ndarray, size: int = 640, margin: float = 0.15) -> np.ndarray:
+        """The board plus a strip of table round it (margin as a share of the board's width), straightened.
+        Used to see a hand or arm crossing the board's edge."""
+        off = size * margin
+        shift = np.array([[1, 0, off], [0, 1, off], [0, 0, 1]], np.float64)
+        full = int(round(size + 2 * off))
+        return cv2.warpPerspective(frame, shift @ self.homography(size), (full, full))
+
 
 def order_corners(pts: np.ndarray) -> np.ndarray:
     """Order 4 points clockwise starting top-left (in image coordinates)."""

@@ -102,6 +102,15 @@ wooden board, both played on.
   on the screen until AE/AF LOCK shows), whiter light if possible, the moves written down, and hands fully
   away after each move. That is also the rig's normal condition.
 
+## Second real video (16 Dec, 04:38, 45 s, one board, fixed phone; kept out of git)
+
+HANDS-ON: camera fixed (median frame-to-frame shift 0.02 px), board seen at an angle and small in the frame
+(about 50 px a square), a bright window and wall in shot. Corners marked by hand; on the first frame 60 of 64
+squares were read right. The new reader confirmed 1 move (h3) and flagged the rest; the old reader confirmed none.
+Cause (GENERATED reading of the frames): the brightness swings between frames as the phone's auto-exposure
+reacts to the window and to people passing under it; in the bright frames the light pieces disappear into the
+light squares. Next: frame tightly on the boards (no window in shot), lock exposure, camera straight down.
+
 ### Change-based reading (built 16 Dec, now the default)
 
 The tracker now compares each square with how that same square looked at the last still moment, scores every

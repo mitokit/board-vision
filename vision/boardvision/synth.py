@@ -24,7 +24,31 @@ RADIUS = {chess.PAWN: 22, chess.KNIGHT: 27, chess.BISHOP: 27, chess.ROOK: 28, ch
 SKIN = (120, 160, 210)
 
 
-def draw_top(board: chess.Board, lifted: int | None = None, held_at: tuple | None = None, held=None) -> np.ndarray:
+# Piece heights in metres for a standard tournament set (king about 95 mm), and the square size they go with.
+# Used only to draw "lean": a camera overhead sees the top of a tall piece shifted away from the point straight
+# below it, so a board far from that point shows pieces spilling into the next square (COMPUTED geometry).
+HEIGHT_M = {chess.PAWN: 0.050, chess.KNIGHT: 0.065, chess.BISHOP: 0.070, chess.ROOK: 0.055, chess.QUEEN: 0.085, chess.KING: 0.095}
+SQUARE_M = 0.055
+
+
+@dataclass
+class Lean:
+    """Where this board sits under the camera: board centre offset from the point straight below the lens
+    (metres, in the board's own top-view axes: x to the right, y down the picture) and the lens height."""
+    off_x: float
+    off_y: float
+    height: float
+
+    def shift_px(self, sq: int, p: chess.Piece) -> tuple[float, float]:
+        cx, cy = square_centre_top(sq)
+        mx = self.off_x + (cx - SIDE / 2) * SQUARE_M / SQ   # square position relative to the lens, metres
+        my = self.off_y + (cy - SIDE / 2) * SQUARE_M / SQ
+        k = HEIGHT_M[p.piece_type] / self.height * SQ / SQUARE_M  # metres of lean per metre of offset, in pixels
+        return mx * k, my * k
+
+
+def draw_top(board: chess.Board, lifted: int | None = None, held_at: tuple | None = None, held=None,
+             lean: Lean | None = None) -> np.ndarray:
     img = np.zeros((SIDE, SIDE, 3), np.uint8)
     img[:] = BORDER
     for r in range(8):
@@ -32,16 +56,29 @@ def draw_top(board: chess.Board, lifted: int | None = None, held_at: tuple | Non
             col = LIGHT if (r + c) % 2 == 0 else DARK
             x, y = BORD + c * SQ, BORD + r * SQ
             img[y:y + SQ, x:x + SQ] = col
-    for sq, p in board.piece_map().items():
-        if sq == lifted:
-            continue
-        c, r = chess.square_file(sq), 7 - chess.square_rank(sq)
-        _piece(img, (BORD + c * SQ + SQ // 2, BORD + r * SQ + SQ // 2), p)
+    items = [(sq, p) for sq, p in board.piece_map().items() if sq != lifted]
+    if lean is None:
+        for sq, p in items:
+            c, r = chess.square_file(sq), 7 - chess.square_rank(sq)
+            _piece(img, (BORD + c * SQ + SQ // 2, BORD + r * SQ + SQ // 2), p)
+        return img
+    # pieces further from the lens first: a nearer piece's top hides the base of the one behind it
+    def dist(item):
+        dx, dy = lean.shift_px(*item)
+        return -(dx * dx + dy * dy)
+    for sq, p in sorted(items, key=dist):
+        cx, cy = square_centre_top(sq)
+        dx, dy = lean.shift_px(sq, p)
+        body = (236, 240, 242) if p.color == chess.WHITE else (32, 30, 34)
+        for t in np.linspace(0, 1, 9)[:-1]:   # the body, from base to top, a little narrower towards the top
+            rad = int(RADIUS[p.piece_type] * (1 - 0.3 * t))
+            cv2.circle(img, (int(cx + t * dx), int(cy + t * dy)), rad, body, -1, cv2.LINE_AA)
+        _piece(img, (int(cx + dx), int(cy + dy)), p, int(RADIUS[p.piece_type] * 0.7))  # the top, outlined
     return img
 
 
-def _piece(img, centre, p: chess.Piece) -> None:
-    rad = RADIUS[p.piece_type]
+def _piece(img, centre, p: chess.Piece, rad: int | None = None) -> None:
+    rad = rad or RADIUS[p.piece_type]
     if p.color == chess.WHITE:
         cv2.circle(img, centre, rad, (236, 240, 242), -1, cv2.LINE_AA)
         cv2.circle(img, centre, rad, (60, 60, 60), 2, cv2.LINE_AA)
@@ -77,7 +114,8 @@ def table(w: int, h: int, seed: int = 1) -> np.ndarray:
     return np.clip(base + grain[..., None], 0, 255).astype(np.uint8)
 
 
-def compose(bg: np.ndarray, tops: list[np.ndarray], places: list[Placement], hands: list, rng, light) -> np.ndarray:
+def compose(bg: np.ndarray, tops: list[np.ndarray], places: list[Placement], hands: list, rng, light,
+            hand_scale: float = 1.0) -> np.ndarray:
     frame = bg.copy()
     h, w = frame.shape[:2]
     for top, pl in zip(tops, places):
@@ -88,18 +126,19 @@ def compose(bg: np.ndarray, tops: list[np.ndarray], places: list[Placement], han
         if hand is None:
             continue
         (hx, hy), (ex, ey), carried = hand
-        cv2.line(frame, (int(ex), int(ey)), (int(hx), int(hy)), SKIN, 46, cv2.LINE_AA)  # arm
-        cv2.ellipse(frame, (int(hx), int(hy)), (44, 34), 0, 0, 360, SKIN, -1, cv2.LINE_AA)  # hand
+        s = hand_scale  # a hand is about 1.6 squares wide whatever the board's size in the picture
+        cv2.line(frame, (int(ex), int(ey)), (int(hx), int(hy)), SKIN, max(2, int(46 * s)), cv2.LINE_AA)  # arm
+        cv2.ellipse(frame, (int(hx), int(hy)), (int(44 * s), int(34 * s)), 0, 0, 360, SKIN, -1, cv2.LINE_AA)  # hand
         if carried is not None:
             col = (236, 240, 242) if carried.color == chess.WHITE else (32, 30, 34)
-            cv2.circle(frame, (int(hx), int(hy) + 10), 16, col, -1, cv2.LINE_AA)
+            cv2.circle(frame, (int(hx), int(hy + 10 * s)), max(2, int(16 * s)), col, -1, cv2.LINE_AA)
     frame = np.clip(frame.astype(np.float32) * light + rng.normal(0, 3.0, frame.shape), 0, 255).astype(np.uint8)
     return frame
 
 
 def render_games(path: str, games: list[list[str]], fps: int = 10, size=(1280, 720),
                  places: list[Placement] | None = None, seed: int = 3, hold: int = 0,
-                 light_drift: float = 0.0) -> dict:
+                 light_drift: float = 0.0, leans: list[Lean] | None = None, hand_scale: float = 1.0) -> dict:
     """Write a video of one or more games played move by move. Returns the true moves.
 
     hold: frames the hand stays completely still over the board mid-move (a hard case).
@@ -113,14 +152,15 @@ def render_games(path: str, games: list[list[str]], fps: int = 10, size=(1280, 7
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     light = (0.85 + 0.25 * (xx / w) - 0.1 * (yy / h))[..., None]
     boards = [chess.Board() for _ in games]
+    lns = leans or [None] * len(games)
     truths = [[] for _ in games]
     vw = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
 
     def still(n):
-        tops = [draw_top(b) for b in boards]
+        tops = [draw_top(b, lean=ln) for b, ln in zip(boards, lns)]
         drift = 1.0 + light_drift * ply / max(longest, 1)
         for _ in range(n):
-            vw.write(compose(bg, tops, places, [], rng, light * drift))
+            vw.write(compose(bg, tops, places, [], rng, light * drift, hand_scale))
 
     ply = 0
     longest = max(len(g) for g in games)
@@ -134,14 +174,14 @@ def render_games(path: str, games: list[list[str]], fps: int = 10, size=(1280, 7
                 truths[i].append(boards[i].san(mv))
                 plans.append((i, mv))
         drift = 1.0 + light_drift * ply / max(longest, 1)
-        _animate(vw, bg, boards, places, plans, rng, light * drift, fps, hold)
+        _animate(vw, bg, boards, places, plans, rng, light * drift, fps, hold, lns, hand_scale)
         still(int(1.0 * fps))
         ply += 1
     vw.release()
     return {"fps": fps, "games": truths}
 
 
-def _animate(vw, bg, boards, places, plans, rng, light, fps, hold=0):
+def _animate(vw, bg, boards, places, plans, rng, light, fps, hold=0, lns=None, hand_scale=1.0):
     """Hand comes in from the near edge, picks up, carries, puts down, leaves."""
     steps = int(1.2 * fps)
     pushed: set[int] = set()
@@ -151,7 +191,7 @@ def _animate(vw, bg, boards, places, plans, rng, light, fps, hold=0):
         for i, b in enumerate(boards):
             plan = next((p for p in plans if p[0] == i), None)
             if plan is None:
-                tops.append(draw_top(b))
+                tops.append(draw_top(b, lean=lns[i] if lns else None))
                 hands.append(None)
                 continue
             mv = plan[1]
@@ -169,14 +209,14 @@ def _animate(vw, bg, boards, places, plans, rng, light, fps, hold=0):
                     b.push(mv)
                     pushed.add(i)
             # the rook moves too when castling: draw the board as after the move once the king is down
-            tops.append(draw_top(b, lifted=lifted))
+            tops.append(draw_top(b, lifted=lifted, lean=lns[i] if lns else None))
             hp = pl.to_frame(pos)
             ep = pl.to_frame(edge + np.array([0, 300.0]))
             hands.append((hp, ep, carried))
-        vw.write(compose(bg, tops, places, hands, rng, light))
+        vw.write(compose(bg, tops, places, hands, rng, light, hand_scale))
         if hold and f == int(0.5 * steps):
             for _ in range(hold):  # hand frozen mid-move: same picture, fresh camera noise
-                vw.write(compose(bg, tops, places, hands, rng, light))
+                vw.write(compose(bg, tops, places, hands, rng, light, hand_scale))
 
 
 def default_places(n: int, size) -> list[Placement]:

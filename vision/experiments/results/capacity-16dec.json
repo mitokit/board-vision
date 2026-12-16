@@ -1,0 +1,449 @@
+[
+ {
+  "boards": 1,
+  "height_m": 1.0,
+  "fits": true,
+  "lens": "main",
+  "cover_m": 1.37,
+  "px_per_square_1080p": 76.8,
+  "px_per_square_4k": 153.6,
+  "max_angle_deg": 19.3,
+  "king_lean_squares": 0.6,
+  "games_all_right": 1,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 18,
+    "all_right": true,
+    "first_wrong": null
+   }
+  ],
+  "ms_per_board_frame": 7.3
+ },
+ {
+  "boards": 2,
+  "height_m": 1.0,
+  "fits": true,
+  "lens": "ultra-wide",
+  "cover_m": 2.75,
+  "px_per_square_1080p": 38.4,
+  "px_per_square_4k": 76.7,
+  "max_angle_deg": 36.4,
+  "king_lean_squares": 1.27,
+  "games_all_right": 0,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 0,
+    "all_right": false,
+    "first_wrong": "missed"
+   },
+   {
+    "moves": 16,
+    "right_in_a_row": 1,
+    "all_right": false,
+    "first_wrong": "missed"
+   }
+  ],
+  "ms_per_board_frame": 12.2
+ },
+ {
+  "boards": 3,
+  "height_m": 1.0,
+  "fits": true,
+  "lens": "ultra-wide",
+  "cover_m": 2.75,
+  "px_per_square_1080p": 38.4,
+  "px_per_square_4k": 76.7,
+  "max_angle_deg": 49.5,
+  "king_lean_squares": 2.02,
+  "games_all_right": 1,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 0,
+    "all_right": false,
+    "first_wrong": "missed"
+   },
+   {
+    "moves": 16,
+    "right_in_a_row": 16,
+    "all_right": true,
+    "first_wrong": null
+   },
+   {
+    "moves": 10,
+    "right_in_a_row": 1,
+    "all_right": false,
+    "first_wrong": "missed"
+   }
+  ],
+  "ms_per_board_frame": 8.8
+ },
+ {
+  "boards": 4,
+  "height_m": 1.0,
+  "fits": false,
+  "row_m": 3.18
+ },
+ {
+  "boards": 1,
+  "height_m": 1.4,
+  "fits": true,
+  "lens": "main",
+  "cover_m": 1.92,
+  "px_per_square_1080p": 54.9,
+  "px_per_square_4k": 109.7,
+  "max_angle_deg": 14.0,
+  "king_lean_squares": 0.43,
+  "games_all_right": 1,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 18,
+    "all_right": true,
+    "first_wrong": null
+   }
+  ],
+  "ms_per_board_frame": 7.8
+ },
+ {
+  "boards": 2,
+  "height_m": 1.4,
+  "fits": true,
+  "lens": "main",
+  "cover_m": 1.92,
+  "px_per_square_1080p": 54.9,
+  "px_per_square_4k": 109.7,
+  "max_angle_deg": 27.8,
+  "king_lean_squares": 0.91,
+  "games_all_right": 1,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 18,
+    "all_right": true,
+    "first_wrong": null
+   },
+   {
+    "moves": 16,
+    "right_in_a_row": 11,
+    "all_right": false,
+    "first_wrong": "missed"
+   }
+  ],
+  "ms_per_board_frame": 7.5
+ },
+ {
+  "boards": 3,
+  "height_m": 1.4,
+  "fits": true,
+  "lens": "ultra-wide",
+  "cover_m": 3.85,
+  "px_per_square_1080p": 27.4,
+  "px_per_square_4k": 54.8,
+  "max_angle_deg": 39.9,
+  "king_lean_squares": 1.44,
+  "games_all_right": 1,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 0,
+    "all_right": false,
+    "first_wrong": "missed"
+   },
+   {
+    "moves": 16,
+    "right_in_a_row": 16,
+    "all_right": true,
+    "first_wrong": null
+   },
+   {
+    "moves": 10,
+    "right_in_a_row": 0,
+    "all_right": false,
+    "first_wrong": "missed"
+   }
+  ],
+  "ms_per_board_frame": 9.3
+ },
+ {
+  "boards": 4,
+  "height_m": 1.4,
+  "fits": true,
+  "lens": "ultra-wide",
+  "cover_m": 3.85,
+  "px_per_square_1080p": 27.4,
+  "px_per_square_4k": 54.8,
+  "max_angle_deg": 49.0,
+  "king_lean_squares": 1.99,
+  "games_all_right": 0,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 0,
+    "all_right": false,
+    "first_wrong": "missed"
+   },
+   {
+    "moves": 16,
+    "right_in_a_row": 14,
+    "all_right": false,
+    "first_wrong": "missed"
+   },
+   {
+    "moves": 10,
+    "right_in_a_row": 9,
+    "all_right": false,
+    "first_wrong": "missed"
+   },
+   {
+    "moves": 18,
+    "right_in_a_row": 0,
+    "all_right": false,
+    "first_wrong": "missed"
+   }
+  ],
+  "ms_per_board_frame": 17.5
+ },
+ {
+  "boards": 1,
+  "height_m": 1.8,
+  "fits": true,
+  "lens": "main",
+  "cover_m": 2.47,
+  "px_per_square_1080p": 42.7,
+  "px_per_square_4k": 85.4,
+  "max_angle_deg": 11.0,
+  "king_lean_squares": 0.34,
+  "games_all_right": 1,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 18,
+    "all_right": true,
+    "first_wrong": null
+   }
+  ],
+  "ms_per_board_frame": 7.8
+ },
+ {
+  "boards": 2,
+  "height_m": 1.8,
+  "fits": true,
+  "lens": "main",
+  "cover_m": 2.47,
+  "px_per_square_1080p": 42.7,
+  "px_per_square_4k": 85.4,
+  "max_angle_deg": 22.3,
+  "king_lean_squares": 0.71,
+  "games_all_right": 1,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 18,
+    "all_right": true,
+    "first_wrong": null
+   },
+   {
+    "moves": 16,
+    "right_in_a_row": 11,
+    "all_right": false,
+    "first_wrong": "missed"
+   }
+  ],
+  "ms_per_board_frame": 7.0
+ },
+ {
+  "boards": 3,
+  "height_m": 1.8,
+  "fits": true,
+  "lens": "ultra-wide",
+  "cover_m": 4.95,
+  "px_per_square_1080p": 21.3,
+  "px_per_square_4k": 42.6,
+  "max_angle_deg": 33.0,
+  "king_lean_squares": 1.12,
+  "games_all_right": 1,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 0,
+    "all_right": false,
+    "first_wrong": "missed"
+   },
+   {
+    "moves": 16,
+    "right_in_a_row": 16,
+    "all_right": true,
+    "first_wrong": null
+   },
+   {
+    "moves": 10,
+    "right_in_a_row": 0,
+    "all_right": false,
+    "first_wrong": "missed"
+   }
+  ],
+  "ms_per_board_frame": 9.0
+ },
+ {
+  "boards": 4,
+  "height_m": 1.8,
+  "fits": true,
+  "lens": "ultra-wide",
+  "cover_m": 4.95,
+  "px_per_square_1080p": 21.3,
+  "px_per_square_4k": 42.6,
+  "max_angle_deg": 41.8,
+  "king_lean_squares": 1.54,
+  "games_all_right": 1,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 0,
+    "all_right": false,
+    "first_wrong": "missed"
+   },
+   {
+    "moves": 16,
+    "right_in_a_row": 16,
+    "all_right": true,
+    "first_wrong": null
+   },
+   {
+    "moves": 10,
+    "right_in_a_row": 9,
+    "all_right": false,
+    "first_wrong": "missed"
+   },
+   {
+    "moves": 18,
+    "right_in_a_row": 0,
+    "all_right": false,
+    "first_wrong": "missed"
+   }
+  ],
+  "ms_per_board_frame": 9.3
+ },
+ {
+  "boards": 1,
+  "height_m": 2.2,
+  "fits": true,
+  "lens": "main",
+  "cover_m": 3.02,
+  "px_per_square_1080p": 34.9,
+  "px_per_square_4k": 69.8,
+  "max_angle_deg": 9.0,
+  "king_lean_squares": 0.27,
+  "games_all_right": 1,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 18,
+    "all_right": true,
+    "first_wrong": null
+   }
+  ],
+  "ms_per_board_frame": 7.3
+ },
+ {
+  "boards": 2,
+  "height_m": 2.2,
+  "fits": true,
+  "lens": "main",
+  "cover_m": 3.02,
+  "px_per_square_1080p": 34.9,
+  "px_per_square_4k": 69.8,
+  "max_angle_deg": 18.5,
+  "king_lean_squares": 0.58,
+  "games_all_right": 2,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 18,
+    "all_right": true,
+    "first_wrong": null
+   },
+   {
+    "moves": 16,
+    "right_in_a_row": 16,
+    "all_right": true,
+    "first_wrong": null
+   }
+  ],
+  "ms_per_board_frame": 6.4
+ },
+ {
+  "boards": 3,
+  "height_m": 2.2,
+  "fits": true,
+  "lens": "main",
+  "cover_m": 3.02,
+  "px_per_square_1080p": 34.9,
+  "px_per_square_4k": 69.8,
+  "max_angle_deg": 28.0,
+  "king_lean_squares": 0.92,
+  "games_all_right": 2,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 0,
+    "all_right": false,
+    "first_wrong": "missed"
+   },
+   {
+    "moves": 16,
+    "right_in_a_row": 16,
+    "all_right": true,
+    "first_wrong": null
+   },
+   {
+    "moves": 10,
+    "right_in_a_row": 10,
+    "all_right": true,
+    "first_wrong": null
+   }
+  ],
+  "ms_per_board_frame": 4.7
+ },
+ {
+  "boards": 4,
+  "height_m": 2.2,
+  "fits": true,
+  "lens": "ultra-wide",
+  "cover_m": 6.06,
+  "px_per_square_1080p": 17.4,
+  "px_per_square_4k": 34.9,
+  "max_angle_deg": 36.2,
+  "king_lean_squares": 1.26,
+  "games_all_right": 2,
+  "per_board": [
+   {
+    "moves": 18,
+    "right_in_a_row": 0,
+    "all_right": false,
+    "first_wrong": "missed"
+   },
+   {
+    "moves": 16,
+    "right_in_a_row": 16,
+    "all_right": true,
+    "first_wrong": null
+   },
+   {
+    "moves": 10,
+    "right_in_a_row": 10,
+    "all_right": true,
+    "first_wrong": null
+   },
+   {
+    "moves": 18,
+    "right_in_a_row": 0,
+    "all_right": false,
+    "first_wrong": "missed"
+   }
+  ],
+  "ms_per_board_frame": 5.1
+ }
+]

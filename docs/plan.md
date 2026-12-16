@@ -17,6 +17,7 @@ Tags: SEEN (read in a source), HANDS-ON (run here), COMPUTED, GENERATED (my desi
 | Camera as a clock (time per move) | works on test videos; PGN gets `[%emt]` per move | HANDS-ON |
 | Still photo (snapshot) | rough: colours only; 1 wrong square in 16 still moments across two test games | COMPUTED, 14 Dec |
 | iPhone app (camera, level guide, LiDAR distance, snapshot, record) | written, **never compiled** | — |
+| How many boards per phone (pieces leaning at an angle) | 2 boards tracked perfectly only with the lens about 2.1 m above the table; 3 not safe at pub heights with this tracker | HANDS-ON, 16 Dec: `python3 -m experiments.capacity`; see docs/pub-tournament.md |
 | Real boards, real pieces, real light | **not tested at all** | — |
 
 The test videos are drawn by the code itself (flat round pieces, a cartoon hand). They prove the logic, not

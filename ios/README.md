@@ -24,6 +24,16 @@ python3 -m boardvision video game-20261214-193000.mp4 --annotate out.mp4
 Recordings must start with the pieces in the starting position (that is how the tracker learns what the
 pieces look like).
 
+## Before you build: macOS and Xcode (checked 16 Dec)
+
+On macOS 13 Ventura the newest Xcode is 15.2, which can install apps only on iPhones running up to iOS 17.2,
+so it cannot put this app on a current iPhone (SEEN: Apple's Xcode support table,
+https://developer.apple.com/support/xcode/). Current Xcode 26 versions need macOS Sequoia 15.6 or Tahoe 26.2
+and later. So the Mac needs a macOS upgrade before this app can be built for a current iPhone.
+
+Until then, the real-board test does not need this app: record with the iPhone's own Camera app (see
+docs/plan.md, "First real test") and run `vision/` on the video.
+
 ## Build it
 
 Needs a Mac with Xcode that supports your iPhone's iOS version, a free Apple ID for signing, and a cable.

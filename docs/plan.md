@@ -68,6 +68,18 @@ recording. Whether it can be the clock players rely on during a game (it must ne
 separate, harder question: GENERATED view, a physical clock stays the safe referee until the camera has been
 tested on real games.
 
+## First real test (no app needed)
+
+1. Phone straight above the board, about 50 to 70 cm up (a shelf, a tripod, or the phone on two piles of books
+   with the camera over the gap), the whole board in view with a little table round it.
+2. Even light, no strong shadow across the board.
+3. Camera app, Video, 1080p is plenty. Start recording with all pieces in the opening position and keep still
+   for two or three seconds before the first move.
+4. Play 10 to 20 moves at a normal pace; take your hand fully off the board after each move.
+5. Hands only in view, no faces; play against an adult who agrees (or both sides yourself).
+6. Also take two or three still photos mid-game.
+7. AirDrop to the Mac and attach the files in the hub chat. Real footage is not committed to git (CLAUDE.md).
+
 ## Next steps
 
 1. David: build the iPhone app (ios/README.md), record one real game top-down from the opening position, and

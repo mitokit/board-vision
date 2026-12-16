@@ -67,6 +67,9 @@ td.num,th.num{text-align:right}
 .zone.held{border-color:var(--flag);border-width:3px}
 .panel{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .btn.alarm{background:var(--flag);color:var(--flag-ink);border-color:var(--flag);font-weight:700}
+.script p{font-size:19px;line-height:1.55;margin:0 0 14px}
+.script b{color:var(--on)}
+.optout{margin:6px 0 16px}
 .bar .note{color:var(--muted);font-size:14px;text-align:center;flex-basis:100%}
 </style>
 
@@ -141,6 +144,7 @@ td.num,th.num{text-align:right}
   <p class="lede" id="rSub"></p>
   <div id="rMatches"></div>
   <button class="go" id="rNext" disabled></button>
+  <button class="btn" id="rAwards" style="width:100%;margin-top:8px" hidden>Awards script for the break</button>
   <h3>Standings</h3>
   <div class="tablewrap"><table id="stand"></table></div>
   <p class="hint" id="standNote"></p>
@@ -159,9 +163,24 @@ td.num,th.num{text-align:right}
   <p class="lede" style="margin:0">Champion</p>
   <div class="champ" id="cName"></div>
   <p class="lede" id="cSub"></p>
+  <button class="go" id="cAwards">Awards script for the announcement</button>
   <h3>Final standings</h3>
   <div class="tablewrap"><table id="cStand"></table></div>
   <p><button class="btn primary" data-home>Home</button></p>
+</section>
+
+<section id="awards" class="page" hidden>
+  <h2 id="aTitle">Awards script</h2>
+  <p class="lede" id="aSub"></p>
+  <div class="choices" style="margin-bottom:10px">
+    <button class="btn primary" id="aRead">Read it aloud</button>
+    <button class="btn" id="aStop" hidden>Stop</button>
+    <button class="btn" id="aShuffle">Different jokes</button>
+  </div>
+  <p class="hint" style="margin:0 0 6px">Leave a player out of the jokes (their facts stay, said plainly):</p>
+  <div class="choices optout" id="aOut"></div>
+  <div class="script" id="aScript"></div>
+  <p><button class="btn" id="aBack">Back</button></p>
 </section>
 
 <section id="play" hidden aria-label="Clocks">
@@ -195,7 +214,7 @@ const TIERS = {A:1, B:2, C:3};
 const KEY = 'squeeze-tournament-v1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SCREENS = ['home','quick','tsetup','round','results','champ','play'];
+const SCREENS = ['home','quick','tsetup','round','results','champ','play','awards'];
 function show(id) { for (const s of SCREENS) $(s).hidden = s !== id; window.scrollTo(0, 0); }
 document.querySelectorAll('[data-home]').forEach(b => b.addEventListener('click', goHome));
 
@@ -409,6 +428,7 @@ function showRound() {
     : r.n < T.totalRounds ? `Start round ${r.n + 1}` : T.format === 'duel' ? 'See who won' : 'Go to the Final';
   renderStandings($('stand'));
   $('standNote').textContent = T.scoring === 'skill' ? 'Skill points: upsets pay more. Ties broken by wins, then tier.' : 'Straight points: 1 a win, ½ a draw. Ties broken by wins, then tier.';
+  $('rAwards').hidden = !games().some(g => g.result);
   show('round');
 }
 function resText(m, k) {
@@ -459,6 +479,7 @@ function showFinal() {
   const F = T.final, box = $('rMatches');
   box.innerHTML = '';
   $('rNext').disabled = true; $('rNext').textContent = 'Enter the result to crown the champion';
+  $('rAwards').hidden = false;
   renderStandings($('stand'));
   $('standNote').textContent = 'The Final decides the champion; its games do not change these standings.';
   if (!F.arm) {
@@ -554,6 +575,214 @@ function finish(id, why) {
   renderStandings($('cStand'));
   show('champ');
 }
+
+/* ---------- awards script ---------- */
+// Written in advance and filled in with names and numbers on the night, so it works offline and nothing is
+// made up at run time (ledger 3.5). Facts come only from results, skill tiers and each move's thinking time
+// (saved when a match is played on this device's clock). The clock does not know the moves themselves.
+let aSeed = 0, aFrom = 'round', aParas = [];
+const outOfJokes = () => new Set(T.optOut || []);
+function games() {
+  const out = [];
+  const add = (label, preset, white, black, res, times) => {
+    const result = res === 'd' ? 'd' : res ? (res === 'w' ? 'w' : 'b') : null;
+    out.push({label, preset, white, black, result, times: times || null});
+  };
+  T.rounds.forEach(r => r.matches.forEach(m => {
+    const t = m.times || {};
+    add(`round ${r.n}`, r.preset, m.x, m.y, m.res.A && (m.res.A === 'd' ? 'd' : m.res.A === 'x' ? 'w' : 'b'), t.A);
+    add(`round ${r.n}`, r.preset, m.y, m.x, m.res.B && (m.res.B === 'd' ? 'd' : m.res.B === 'y' ? 'w' : 'b'), t.B);
+  }));
+  const F = T.final;
+  if (F && F.kind === 'final') {
+    const t = F.times || {};
+    add('the Final', 'turbo', F.x, F.y, F.res.A && (F.res.A === 'd' ? 'd' : F.res.A === 'x' ? 'w' : 'b'), t.A);
+    add('the Final', 'turbo', F.y, F.x, F.res.B && (F.res.B === 'd' ? 'd' : F.res.B === 'y' ? 'w' : 'b'), t.B);
+  }
+  if (F && F.arm && F.arm.res) add('Armageddon', 'armageddon', F.arm.white, F.arm.black, F.arm.res, F.arm.times);
+  return out;
+}
+// Clock left at the end of a game for one side: start + the time added after each move - time spent thinking.
+function leftAtEnd(g, c) {
+  const sp = speedOf(g.preset), th = g.times && g.times[c];
+  if (!th) return null;
+  if (g.times.flag === c) return 0;
+  let ms = (c === 'w' ? sp.w : sp.b) * 60000;
+  th.forEach((t, k) => { const n = k + 1; ms += (n <= 15 ? sp.inc[0] : n <= 30 ? sp.inc[1] : sp.inc[2]) * 1000 - t; });
+  return Math.max(0, ms);
+}
+const secs = ms => ms < 10000 ? (ms / 1000).toFixed(1) : String(Math.round(ms / 1000));
+const variant = (arr, k) => arr[(aSeed + k) % arr.length];
+function line(k, title, names, plain, jokes, vars) {
+  const out = outOfJokes(), noJoke = names.some(id => out.has(id));
+  let text = noJoke ? plain : variant(jokes, k);
+  for (const [key, v] of Object.entries(vars)) text = text.split(`{${key}}`).join(v);
+  return {title, text};
+}
+function buildAwards(end) {
+  const G = games(), done = G.filter(g => g.result), N = id => P(id).name, paras = [], k = () => paras.length;
+  const tier = id => TIERS[P(id).tier];
+  paras.push({title: '', text: variant([
+    'Ladies and gentlemen, put down your pints and pick up your dignity: it is awards time.',
+    'Right then. Phones down, pawns down. Time to find out who has been naughty, nice, or simply very slow.',
+    'Gather round. The clocks have been watching you all evening, and the clocks have opinions.'], 0)});
+  // upset of the night
+  const ups = done.filter(g => g.result !== 'd').map(g => {
+    const w = g.result === 'w' ? g.white : g.black, l = g.result === 'w' ? g.black : g.white;
+    return {g, w, l, gap: tier(w) - tier(l)};
+  }).filter(u => u.gap > 0);
+  if (ups.length) {
+    const u = ups.reduce((a, b) => b.gap >= a.gap ? b : a);
+    paras.push(line(k(), 'Upset of the night', [u.w, u.l],
+      `${N(u.w)} beat ${N(u.l)} in ${u.g.label}, from ${u.gap} skill tier${u.gap > 1 ? 's' : ''} below.`,
+      ['{w} beat {l} in {r}. On paper, {l} was the stronger player. The paper has since been recycled.',
+       'In {r}, {w} took down {l}. Nobody saw it coming, least of all {l}.',
+       'Ranked below them, {w} beat {l} in {r}. {l}, the bar is open if you need a quiet moment.'],
+      {w: N(u.w), l: N(u.l), r: u.g.label}));
+    const count = {}; ups.forEach(x => count[x.w] = (count[x.w] || 0) + 1);
+    const gk = Object.entries(count).filter(([id, n]) => n >= 2).sort((a, b) => b[1] - a[1])[0];
+    if (gk) paras.push(line(k(), 'Giant-killer', [+gk[0]], `${N(+gk[0])} won ${gk[1]} games against stronger players.`,
+      ['{p} beat a stronger player {n} times tonight. Please stop doing that, it is upsetting the seedings.',
+       '{n} upsets for {p}. At this point the tiers are more of a suggestion.',
+       '{p}: {n} wins against higher tiers. The tiers may need a recount.'],
+      {p: N(+gk[0]), n: gk[1]}));
+  }
+  // clutch win
+  const clutch = done.filter(g => g.result !== 'd' && g.times).map(g => {
+    const c = g.result, w = c === 'w' ? g.white : g.black, l = c === 'w' ? g.black : g.white;
+    return {g, w, l, ms: leftAtEnd(g, c)};
+  }).filter(x => x.ms !== null && x.ms >= 100 && x.ms < 15000);   // 0 left means the timing data does not add up: skip it
+  if (clutch.length) {
+    const c = clutch.reduce((a, b) => b.ms < a.ms ? b : a);
+    paras.push(line(k(), 'Clutch win', [c.w, c.l], `${N(c.w)} beat ${N(c.l)} in ${c.g.label} with ${secs(c.ms)} seconds left on the clock.`,
+      ['{w} beat {l} with {s} seconds left. Cardiologists in the room, please check on {w}.',
+       '{s} seconds. That is how much time {w} had left when beating {l}. Living dangerously.',
+       '{w} won with {s} seconds to spare against {l}. Some call it time management. Others call it panic with good results.'],
+      {w: N(c.w), l: N(c.l), s: secs(c.ms)}));
+  }
+  // longest think
+  let longest = null;
+  done.concat(G.filter(g => !g.result)).forEach(g => g.times && ['w', 'b'].forEach(c => (g.times[c] || []).forEach((t, i) => {
+    if (!longest || t > longest.t) longest = {t, p: c === 'w' ? g.white : g.black, move: i + 1, g};
+  })));
+  if (longest && longest.t >= 20000) paras.push(line(k(), 'Longest think', [longest.p],
+    `${N(longest.p)} spent ${secs(longest.t)} seconds on move ${longest.move} in ${longest.g.label}.`,
+    ['{p} spent {s} seconds on move {m} in {r}. We assume they were calculating, not ordering a kebab.',
+     'Move {m}, {r}: {p} thought for {s} seconds. Philosophers have reached conclusions faster.',
+     '{s} seconds for {p} on move {m}. The other board had time to finish, start again, and get engaged.'],
+    {p: N(longest.p), s: secs(longest.t), m: longest.move, r: longest.g.label}));
+  // speed demon
+  const speed = {};
+  G.forEach(g => g.times && ['w', 'b'].forEach(c => { const id = c === 'w' ? g.white : g.black, th = g.times[c] || [];
+    speed[id] = speed[id] || {n: 0, t: 0}; speed[id].n += th.length; speed[id].t += th.reduce((a, b) => a + b, 0); }));
+  const sd = Object.entries(speed).filter(([, v]) => v.n >= 10).map(([id, v]) => ({id: +id, avg: v.t / v.n})).sort((a, b) => a.avg - b.avg)[0];
+  if (sd) paras.push(line(k(), 'Speed demon', [sd.id], `${N(sd.id)} took ${secs(sd.avg)} seconds a move on average, the fastest tonight.`,
+    ['{p} averaged {s} seconds a move. Thinking is optional, apparently.',
+     'Fastest hands in the room: {p}, at {s} seconds a move. Results may vary.',
+     '{p} played at {s} seconds a move. The clock barely had time to notice.'],
+    {p: N(sd.id), s: secs(sd.avg)}));
+  // flag victims
+  const flags = G.filter(g => g.times && g.times.flag && !g.times.out).map(g => {
+    const c = g.times.flag, id = c === 'w' ? g.white : g.black;
+    return {id, g, moves: (g.times[c] || []).length};
+  });
+  if (flags.length) {
+    const f = flags.reduce((a, b) => b.moves > a.moves ? b : a);
+    paras.push(line(k(), 'Squeezed', [f.id], `${N(f.id)} ran out of time in ${f.g.label} after ${f.moves} moves.`,
+      ['{p} ran out of time in {r} after {m} moves. The Squeeze Clock sends its regards.',
+       'In {r}, {p} discovered the clock is not decorative. {m} moves, then silence.',
+       '{p} lost on time in {r}. In fairness, the clock did warn you. Repeatedly. With beeping.'],
+      {p: N(f.id), r: f.g.label, m: f.moves}));
+  }
+  // illegal moves
+  const strikes = {};
+  G.forEach(g => g.times && g.times.strikes && ['w', 'b'].forEach(c => { const n = g.times.strikes[c] || 0; if (n) { const id = c === 'w' ? g.white : g.black; strikes[id] = (strikes[id] || 0) + n; } }));
+  const st = Object.entries(strikes).sort((a, b) => b[1] - a[1])[0];
+  if (st) paras.push(line(k(), 'Creative interpretation of the rules', [+st[0]], `${N(+st[0])} made ${st[1]} illegal move${st[1] > 1 ? 's' : ''} tonight.`,
+    ['{p} made {n} illegal move{x}. Bold. Original. Against the rules.',
+     '{n} illegal move{x} from {p}. The pieces have filed a complaint.',
+     '{p}: {n} illegal move{x}. We admire the imagination, if not the outcome.'],
+    {p: N(+st[0]), n: st[1], x: st[1] > 1 ? 's' : ''}));
+  // draws
+  const draws = {}; done.filter(g => g.result === 'd').forEach(g => [g.white, g.black].forEach(id => draws[id] = (draws[id] || 0) + 1));
+  const dm = Object.entries(draws).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1])[0];
+  if (dm) paras.push(line(k(), 'Peacemaker', [+dm[0]], `${N(+dm[0])} drew ${dm[1]} games.`,
+    ['{p} drew {n} games. Diplomatic. Suspiciously diplomatic.',
+     '{n} draws for {p}. Somebody nominate them for the Nobel Peace Prize.',
+     '{p}: {n} draws. Peace in our time, half a point at a time.'],
+    {p: N(+dm[0]), n: dm[1]}));
+  // commentator (byes)
+  const byes = {}; T.rounds.forEach(r => r.bye !== null && (byes[r.bye] = (byes[r.bye] || 0) + 1));
+  const cm = Object.entries(byes).sort((a, b) => b[1] - a[1])[0];
+  if (cm) paras.push(line(k(), 'Commentator of the night', [+cm[0]], `${N(+cm[0])} sat out ${cm[1]} round${cm[1] > 1 ? 's' : ''} and commentated.`,
+    ['{p} sat out {n} round{x} and gave us commentary. Unpaid, unrequested, and mostly accurate.',
+     'Our resident pundit, {p}, watched {n} round{x} from the sidelines and had opinions about all of them.',
+     '{p} commentated {n} round{x}. Free advice is worth every penny.'],
+    {p: N(+cm[0]), n: cm[1], x: cm[1] > 1 ? 's' : ''}));
+  // the close
+  const s = standings();
+  if (!end && T.final && T.final.kind === 'final') {
+    paras.push(line(k(), 'And now, the Final', [T.final.x, T.final.y], `The Final: ${N(T.final.x)} against ${N(T.final.y)}, Turbo speed, two boards at once.`,
+      ['The Final: {a} against {b}. Turbo speed, two boards at once. One will be champion; the other will be very gracious about it.',
+       'Top of the table: {a} and {b}. Three minutes each, two boards each, no mercy. Places, please.',
+       'It comes down to {a} and {b}. Everyone else, refill your drinks and pick a side.'],
+      {a: N(T.final.x), b: N(T.final.y)}));
+  } else if (!end) {
+    paras.push(line(k(), 'Top of the table', [s[0].id], `${s[0].name} leads with ${fmtPts(s[0].pts)} points.`,
+      ['{p} leads with {n} points. Everyone else: there is still time. Not much, but some.',
+       'Leading the pack on {n} points: {p}. The rest of you, the clock is ticking. Literally.',
+       '{p} is top with {n} points and is trying very hard not to look smug.'],
+      {p: s[0].name, n: fmtPts(s[0].pts)}));
+  } else if (T.champion !== null && T.champion !== undefined) {
+    paras.push(line(k(), 'Champion', [T.champion], `Your champion: ${N(T.champion)}. ${T.why || ''}`,
+      ['And your champion is {p}. {why} Applause, please, and somebody buy them a drink.',
+       'The winner of the Squeeze: {p}. {why} The rest of you were magnificent losers.',
+       'Champion: {p}. {why} Long may they reign, or at least until the rematch.'],
+      {p: N(T.champion), why: T.why || ''}));
+  }
+  if (paras.length < 3) paras.splice(1, 0, {title: '', text: 'Not many games were played on this device\'s clock, so the time-based awards are missing. Play matches with "Play on this device" to fill them in.'});
+  return paras;
+}
+function showAwards(end) {
+  aFrom = end ? 'champ' : 'round';
+  T.optOut = T.optOut || [];
+  $('aTitle').textContent = end ? 'Awards: the announcement' : 'Awards for the break';
+  const timed = games().filter(g => g.times).length, all = games().filter(g => g.result).length;
+  $('aSub').textContent = `Built from ${all} result${all === 1 ? '' : 's'}; ${timed} game${timed === 1 ? '' : 's'} had their move times recorded on this device.`;
+  const box = $('aOut'); box.innerHTML = '';
+  T.players.forEach(p => {
+    const b = document.createElement('button'); b.className = 'choice'; b.textContent = p.name;
+    b.setAttribute('aria-pressed', String(T.optOut.includes(p.id)));
+    b.addEventListener('click', () => {
+      T.optOut = T.optOut.includes(p.id) ? T.optOut.filter(x => x !== p.id) : T.optOut.concat(p.id);
+      save(); showAwards(end);
+    });
+    box.appendChild(b);
+  });
+  aParas = buildAwards(end);
+  const sc = $('aScript'); sc.innerHTML = '';
+  for (const para of aParas) {
+    const el = document.createElement('p');
+    if (para.title) { const b = document.createElement('b'); b.textContent = para.title + '. '; el.appendChild(b); }
+    el.appendChild(document.createTextNode(para.text));
+    sc.appendChild(el);
+  }
+  show('awards');
+}
+function speakAll() {
+  try {
+    const syn = window.speechSynthesis; if (!syn) throw new Error('no speech');
+    syn.cancel();
+    aParas.forEach(p => syn.speak(new SpeechSynthesisUtterance((p.title ? p.title + '. ' : '') + p.text)));
+    $('aStop').hidden = false;
+  } catch (e) { $('aSub').textContent = 'This device cannot read aloud here. Read it out yourself; it is written to be read.'; }
+}
+$('aRead').addEventListener('click', speakAll);
+$('aStop').addEventListener('click', () => { try { window.speechSynthesis.cancel(); } catch (e) {} $('aStop').hidden = true; });
+$('aShuffle').addEventListener('click', () => { aSeed += 1; showAwards(aFrom === 'champ'); });
+$('aBack').addEventListener('click', () => { try { window.speechSynthesis.cancel(); } catch (e) {} if (aFrom === 'champ') show('champ'); else showRound(); });
+$('rAwards').addEventListener('click', () => showAwards(false));
+$('cAwards').addEventListener('click', () => showAwards(true));
 
 /* ---------- the clocks ---------- */
 // Only the side to move runs. Time is kept as "base" (ms left when this side's turn began) plus the moment it

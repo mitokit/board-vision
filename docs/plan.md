@@ -69,6 +69,21 @@ recording. Whether it can be the clock players rely on during a game (it must ne
 separate, harder question: GENERATED view, a physical clock stays the safe referee until the camera has been
 tested on real games.
 
+## First real photo (16 Dec, David's photo of three boards from above; photo kept out of git)
+
+HANDS-ON on one still photo (2576 x 2119, warm indoor light), inlaid Syrian-style board in the opening position:
+- **Board finder: found none of the three boards** (patterned inlay border, folding hinges). For the rig, the
+  boards are marked once by clicking four corners on the Mac (GENERATED decision; the finder stays for later).
+- **Square reading, with the corners marked by hand: 56 of 64 squares right even on the picture it learned from**
+  (fit 1.95, against 0.2 to 0.7 on drawn videos). All eight errors are on the mosaic squares: the inlaid star
+  patterns look like pieces to a reader that compares every square with one shared "empty" look.
+- Snapshot mode (no opening position to learn from): 39 of 64. Not usable on this board.
+- What it means (GENERATED): the reader must compare each square with how that same square looked when the board
+  was last still (what changed), not with one look for all empty squares. A patterned square that does not
+  change is then ignored. This is the next change to the tracker, tested on drawn boards with patterned squares
+  and then on real video.
+- The plain folding board in the same photo (no pieces) could not be tested.
+
 ## First real test (no app needed)
 
 1. Phone straight above the board, about 50 to 70 cm up (a shelf, a tripod, or the phone on two piles of books

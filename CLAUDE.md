@@ -10,8 +10,8 @@ Owner: David Ebsworth. Part of the ChessHabitCoach project; its record lives in 
   or a named video) and its result.
 - No real player's games, faces or usernames in the repo (coach project decisions D44, D64). Test footage of
   real games stays out of git unless David says the players agreed.
-- PROPOSED by Claude on 14 Dec, not yet confirmed by David: never record children; test footage is of adults,
-  or of boards only (no faces).
+- DECIDED 16 Dec (D84): safeguarding research is required before any filming at clubs or junior events; until
+  it is done, test footage is of adults or of boards only (no faces).
 - Stop and ask David before spending money, creating accounts, publishing an app, or sending anything to anyone.
 - Every product feature is a module with an on/off switch in coach-product-docs/modules.json (rule 30); new
   ones start off; only David switches them on.

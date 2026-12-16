@@ -84,6 +84,24 @@ HANDS-ON on one still photo (2576 x 2119, warm indoor light), inlaid Syrian-styl
   and then on real video.
 - The plain folding board in the same photo (no pieces) could not be tested.
 
+## First real video (16 Dec, 04:13, David's 44 s clip of two boards; kept out of git)
+
+HANDS-ON, iPhone video, 1080p, hand-held, warm indoor light; folding board with printed coordinates and a plain
+wooden board, both played on.
+- **Steadying works:** every frame from 3 s to 40 s was lined up with one reference frame by matching table and
+  board features (`experiments/real_clip.py`); 1 of 320 frames could not be matched and reused the last fit.
+- **Reading did not work on this clip.** With the normal settings neither reader confirmed a single move: the
+  boards never looked still. With the stillness checks loosened for this clip only, the new reader confirmed 2
+  moves on the folding board and flagged the rest as "no legal move fits" or "two moves fit almost equally";
+  the old reader confirmed none. Without the true moves I cannot say whether the 2 were right.
+- Why (GENERATED reading of the frames): the phone moved up and down as well as sideways, so tall pieces shift
+  against their squares even after steadying (parallax); exposure and white balance kept swinging; under the
+  warm light the plain board's light squares are nearly the colour of the table; an arm was over a board for
+  much of the clip.
+- So the next real test needs a fixed phone (stand, shelf or books), exposure locked (Camera app: press and hold
+  on the screen until AE/AF LOCK shows), whiter light if possible, the moves written down, and hands fully
+  away after each move. That is also the rig's normal condition.
+
 ### Change-based reading (built 16 Dec, now the default)
 
 The tracker now compares each square with how that same square looked at the last still moment, scores every

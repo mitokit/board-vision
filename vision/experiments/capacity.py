@@ -30,13 +30,14 @@ from boardvision.synth import BORD, SIDE, SQ, SQUARE_M, Lean, Placement, render_
 
 W, H = 1920, 1080
 BOARD_M = SIDE * SQUARE_M / SQ     # outer edge of the board incl. border, metres
-GAP_M = 0.40
+GAP_M = 0.40   # default gap between boards; --gap changes it
 LENSES = [("main", 69.0), ("ultra-wide", 108.0)]
 KING_M = 0.095
 
 
-def layout(n: int, height: float) -> dict:
-    row = n * BOARD_M + (n - 1) * GAP_M
+def layout(n: int, height: float, gap: float | None = None) -> dict:
+    gap = GAP_M if gap is None else gap
+    row = n * BOARD_M + (n - 1) * gap
     need = row * 1.1   # a little table round the outer boards
     for lens, fov in LENSES:
         cover = 2 * height * math.tan(math.radians(fov / 2))
@@ -45,7 +46,7 @@ def layout(n: int, height: float) -> dict:
     else:
         return {"fits": False, "row_m": round(row, 2)}
     ppm = W / cover
-    xs = [(i - (n - 1) / 2) * (BOARD_M + GAP_M) for i in range(n)]
+    xs = [(i - (n - 1) / 2) * (BOARD_M + gap) for i in range(n)]
     far = max(abs(x) for x in xs) + BOARD_M / 2
     r = math.hypot(far, BOARD_M / 2)
     return {"fits": True, "lens": lens, "cover_m": round(cover, 2), "px_per_square_1080p": round(SQUARE_M * ppm, 1),
@@ -54,8 +55,8 @@ def layout(n: int, height: float) -> dict:
 
 
 def run_one(args) -> dict:
-    n, height = args
-    lay = layout(n, height)
+    n, height, gap = args
+    lay = layout(n, height, gap)
     out = {"boards": n, "height_m": height, **{k: v for k, v in lay.items() if k not in ("xs", "ppm")}}
     if not lay["fits"]:
         return out
@@ -98,9 +99,10 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--heights", default="1.0,1.4,1.8,2.2")
     ap.add_argument("--boards", default="1,2,3,4")
+    ap.add_argument("--gap", type=float, default=GAP_M, help="metres between boards")
     ap.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "results", "capacity.json"))
     a = ap.parse_args()
-    jobs = [(n, float(h)) for h in a.heights.split(",") for n in map(int, a.boards.split(","))]
+    jobs = [(n, float(h), a.gap) for h in a.heights.split(",") for n in map(int, a.boards.split(","))]
     with Pool(2) as pool:
         rows = pool.map(run_one, jobs)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)

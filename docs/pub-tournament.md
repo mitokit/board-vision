@@ -64,6 +64,23 @@ ceiling is around 2.4 to 2.7 m (GENERATED estimate: measure the Welly).
   from LiDAR or a one-off measurement, so it can expect each piece's top to sit a known distance outwards).
   Re-run this experiment after each change. Real footage decides in the end.
 
+### Three boards pushed together under one iPhone (16 Dec, David's set-up)
+
+Command: `python3 -m experiments.capacity --boards 3 --heights 1.5,1.8,2.1,2.4 --gap 0.02` (HANDS-ON, drawn
+videos, boards 2 cm apart, clock buttons beside the players instead of between boards). Results:
+`vision/experiments/results/capacity-3boards-16dec.json`.
+
+| Lens height above table | Pixels per square (1080p) | Worst lean (squares) | Games read perfectly |
+|---|---|---|---|
+| 1.5 m | 51 | 0.92 | 2 of 3 (third missed only its last move) |
+| 1.8 m | 43 | 0.77 | 2 of 3 (third missed only its last move) |
+| 2.1 m | 37 | 0.66 | 3 of 3 |
+| 2.4 m | 32 | 0.58 | 3 of 3 |
+
+Reading (GENERATED): with the boards touching, three boards under one phone works in the drawn test from about
+2.1 m above the table (about 2.85 m above the floor at a normal table height). The press-triggered read and the
+lean fix (section 1) are the route to 1.8 m. Not tried on real boards.
+
 ## 2. Clock buttons (GENERATED design)
 
 - One clock box per phone, built on David's Pi Zero clock project: a Raspberry Pi Zero 2 W (he owns one)

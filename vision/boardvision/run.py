@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 
 import cv2
 import numpy as np
@@ -97,6 +98,13 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("image")
     v = sub.add_parser("video", help="follow a game (or several) in a video that starts from the opening position")
     v.add_argument("video")
+    rc = sub.add_parser("receive", help="save the iPhone's stream (BoardCam app) into a session folder")
+    rc.add_argument("out")
+    rc.add_argument("--port", type=int, default=5577)
+    dp = sub.add_parser("depth", help="which squares hold a piece, from one saved frame's LiDAR depth")
+    dp.add_argument("session")
+    dp.add_argument("frame", type=int)
+    dp.add_argument("--corners", required=True, help="the board's four corners in the saved JPEG, [[x,y],[x,y],[x,y],[x,y]]")
     sy = sub.add_parser("synth", help="make a test video of known games")
     sy.add_argument("out")
     sy.add_argument("--boards", type=int, default=2)
@@ -110,6 +118,25 @@ def main(argv: list[str] | None = None) -> None:
         from .games import SAMPLE_GAMES
         truth = render_games(a.out, SAMPLE_GAMES[: a.boards])
         print(json.dumps(truth, indent=1))
+        return
+    if a.cmd == "receive":
+        from .receiver import serve
+        serve(a.out, a.port)
+        return
+    if a.cmd == "depth":
+        import numpy as np
+        from .depth import intrinsics_for_depth, square_heights
+        stem = os.path.join(a.session, f"{a.frame:05d}")
+        header = next(json.loads(l) for l in open(os.path.join(a.session, "frames.jsonl")) if json.loads(l)["frame"] == a.frame)
+        depth = np.load(stem + "-depth.npy")
+        conf = np.load(stem + "-confidence.npy") if os.path.exists(stem + "-confidence.npy") else None
+        dsize = (depth.shape[1], depth.shape[0])
+        intr = intrinsics_for_depth(header["intrinsics"], header["image"], dsize)
+        c = np.float64(json.loads(a.corners)) * [dsize[0] / header["image"][0], dsize[1] / header["image"][1]]
+        res = square_heights(depth, intr, c, conf)
+        for r in range(8):
+            print(" ".join(f"{h * 100:4.1f}" if o else "  . " for h, o in zip(res["heights"][r], res["occupied"][r])))
+        print(f"(heights in cm; '.' = empty; fewest depth points on a square: {int(res['counts'].min())})")
         return
     corners = json.loads(a.corners) if a.corners else None
     if a.cmd == "snapshot":

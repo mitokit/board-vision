@@ -15,6 +15,15 @@ final class CaptureSession: NSObject, ObservableObject, ARSessionDelegate {
     @Published var distanceToTable: Float?        // metres, from LiDAR or the detected plane
     @Published var isRecording = false
     @Published var status = "Starting camera…"
+    @Published var isStreaming = false
+    @Published var exposureLocked = false
+
+    // Streaming to the Mac (Streamer.swift): about 6 frames a second is plenty for reading moves,
+    // and keeps the phone cool and the network quiet.
+    let streamer = Streamer()
+    private var lastSent: TimeInterval = 0
+    private let sendEvery: TimeInterval = 1.0 / 6.0
+    private let ciContext = CIContext()
 
     private var writer: AVAssetWriter?
     private var writerInput: AVAssetWriterInput?
@@ -26,6 +35,94 @@ final class CaptureSession: NSObject, ObservableObject, ARSessionDelegate {
     override init() {
         super.init()
         session.delegate = self
+        streamer.onState = { [weak self] text in
+            DispatchQueue.main.async { self?.status = text }
+        }
+    }
+
+    // MARK: - Streaming and exposure
+
+    func toggleStreaming(host: String) {
+        if isStreaming {
+            streamer.disconnect()
+            isStreaming = false
+            status = "Stopped streaming"
+        } else {
+            streamer.connect(host: host)
+            isStreaming = true
+        }
+    }
+
+    /// Lock exposure and white balance, so the picture stops changing brightness as people move about
+    /// (the 16 Dec real clips failed on this). Needs iOS 16 or later.
+    func toggleExposureLock() {
+        guard let device = ARWorldTrackingConfiguration.configurableCaptureDeviceForPrimaryCamera else {
+            status = "This phone does not let the app lock exposure"
+            return
+        }
+        do {
+            try device.lockForConfiguration()
+            let lock = !exposureLocked
+            if lock {
+                if device.isExposureModeSupported(.locked) { device.exposureMode = .locked }
+                if device.isWhiteBalanceModeSupported(.locked) { device.whiteBalanceMode = .locked }
+            } else {
+                if device.isExposureModeSupported(.continuousAutoExposure) { device.exposureMode = .continuousAutoExposure }
+                if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { device.whiteBalanceMode = .continuousAutoWhiteBalance }
+            }
+            device.unlockForConfiguration()
+            exposureLocked = lock
+            status = lock ? "Exposure and colour locked" : "Exposure automatic again"
+        } catch {
+            status = "Could not lock exposure: \(error.localizedDescription)"
+        }
+    }
+
+    /// Send one frame: the camera image as JPEG (1280 pixels wide), the LiDAR depth map in metres and its
+    /// confidence (0 low, 1 medium, 2 high), plus what the Mac needs to line them up.
+    private func stream(_ frame: ARFrame) {
+        guard streamer.ready, frame.timestamp - lastSent >= sendEvery else { return }
+        lastSent = frame.timestamp
+        let full = frame.camera.imageResolution
+        let scale = 1280.0 / full.width
+        let image = CIImage(cvPixelBuffer: frame.capturedImage)
+            .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        guard let jpeg = ciContext.jpegRepresentation(of: image, colorSpace: CGColorSpaceCreateDeviceRGB(),
+                                                      options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.8])
+        else { return }
+        var parts = [jpeg]
+        var header: [String: Any] = [
+            "t": frame.timestamp,
+            "jpeg_bytes": jpeg.count,
+            "image": [Int(full.width * scale), Int(full.height * scale)],
+            // camera intrinsics scaled to the sent image: fx, fy, cx, cy in pixels
+            "intrinsics": [frame.camera.intrinsics.columns.0.x * Float(scale), frame.camera.intrinsics.columns.1.y * Float(scale),
+                           frame.camera.intrinsics.columns.2.x * Float(scale), frame.camera.intrinsics.columns.2.y * Float(scale)],
+            "tilt_degrees": tiltDegrees,
+            "exposure_locked": exposureLocked,
+        ]
+        if let depth = frame.sceneDepth {
+            let d = Self.rawFloats(depth.depthMap)
+            parts.append(d)
+            header["depth"] = [CVPixelBufferGetWidth(depth.depthMap), CVPixelBufferGetHeight(depth.depthMap)]
+            header["depth_bytes"] = d.count
+            if let conf = depth.confidenceMap {
+                let c = Self.rawBytes(conf)
+                parts.append(c)
+                header["confidence_bytes"] = c.count
+            }
+        }
+        streamer.send(header: header, parts: parts)
+    }
+
+    private static func rawBytes(_ map: CVPixelBuffer) -> Data {
+        CVPixelBufferLockBaseAddress(map, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(map, .readOnly) }
+        let h = CVPixelBufferGetHeight(map), row = CVPixelBufferGetBytesPerRow(map), w = CVPixelBufferGetWidth(map)
+        var data = Data(capacity: w * h)
+        let base = CVPixelBufferGetBaseAddress(map)!
+        for y in 0..<h { data.append(Data(bytes: base.advanced(by: y * row), count: w)) }
+        return data
     }
 
     func start() {
@@ -67,6 +164,7 @@ final class CaptureSession: NSObject, ObservableObject, ARSessionDelegate {
             self.distanceToTable = dist
         }
         if isRecording { append(frame) }
+        if isStreaming { stream(frame) }
     }
 
     private func centreDepth(_ map: CVPixelBuffer) -> Float? {

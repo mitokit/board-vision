@@ -6,6 +6,8 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var capture = CaptureSession()
+    // The Mac's address on the travel router (shown by the receiver when it starts), remembered between runs.
+    @AppStorage("macHost") private var macHost = ""
 
     var body: some View {
         ZStack {
@@ -23,6 +25,24 @@ struct ContentView: View {
                 Spacer()
                 Text(capture.status).font(.footnote).padding(8)
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
+                HStack {
+                    TextField("Mac address, e.g. 192.168.8.20", text: $macHost)
+                        .keyboardType(.numbersAndPunctuation)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .padding(8)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
+                    Button { capture.toggleStreaming(host: macHost.trimmingCharacters(in: .whitespaces)) } label: {
+                        Label(capture.isStreaming ? "Stop" : "Stream", systemImage: "dot.radiowaves.left.and.right")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(capture.isStreaming ? .red : .accentColor)
+                }
+                Button { capture.toggleExposureLock() } label: {
+                    Label(capture.exposureLocked ? "Exposure locked" : "Lock exposure",
+                          systemImage: capture.exposureLocked ? "lock.fill" : "lock.open")
+                }
+                .buttonStyle(.bordered)
                 HStack(spacing: 40) {
                     Button { capture.snapshot() } label: {
                         Label("Snapshot", systemImage: "camera").font(.title3)

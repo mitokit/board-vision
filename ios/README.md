@@ -24,37 +24,46 @@ python3 -m boardvision video game-20261214-193000.mp4 --annotate out.mp4
 Recordings must start with the pieces in the starting position (that is how the tracker learns what the
 pieces look like).
 
-## Before you build: macOS and Xcode (checked 16 Dec)
+## Setting up the Mac and iPhone (D87, 16 Dec: going for LiDAR)
 
-On macOS 13 Ventura the newest Xcode is 15.2, which can install apps only on iPhones running up to iOS 17.2,
-so it cannot put this app on a current iPhone (SEEN: Apple's Xcode support table,
-https://developer.apple.com/support/xcode/). Current Xcode 26 versions need macOS Sequoia 15.6 or Tahoe 26.2
-and later. So the Mac needs a macOS upgrade before this app can be built for a current iPhone.
+Checked 16 Dec (SEEN, Apple's pages): the MacBook Air (M1, 2020) can run macOS 27 Golden Gate
+(https://support.apple.com/127255), and the newest Xcode (27.3) needs macOS Tahoe 26.6 or later
+(https://developer.apple.com/xcode/system-requirements). macOS 13, on the Mac now, cannot build for a current
+iPhone. Nothing here costs money; a free Apple ID is enough to put the app on your own iPhone.
 
-Until then, the real-board test does not need this app: record with the iPhone's own Camera app (see
-docs/plan.md, "First real test") and run `vision/` on the video.
+1. **Update macOS:** Apple menu, System Settings, General, Software Update; choose macOS 27. Back up first.
+   It is a large download and takes about an hour.
+2. **Install Xcode** from the Mac App Store (free, large). Open it once and let it install its parts.
+3. **Sign in to Xcode** with your Apple ID: Xcode, Settings, Accounts, +. (This uses your existing Apple ID; no
+   paid developer account is needed for your own phone. An app signed this way runs for 7 days, then you press
+   Run again: UNVERIFIED for the current Xcode.)
+4. **iPhone Developer Mode:** plug the iPhone into the Mac; on the iPhone, Settings, Privacy and Security,
+   Developer Mode, on (it restarts).
+5. **Make the Xcode project**, either way:
+   - Homebrew and XcodeGen: `brew install xcodegen`, then `cd ios && xcodegen && open BoardCam.xcodeproj`.
+   - By hand: File, New, Project, iOS App, name BoardCam, SwiftUI. Delete the generated ContentView and App
+     files, drag in the four `.swift` files from `BoardCam/`, and in the target's Info tab add
+     *Privacy - Camera Usage Description* and *Privacy - Local Network Usage Description* (any sentence).
+6. **Run it:** pick the iPhone as the run target, choose your Apple ID under Signing and Capabilities, press Run.
+   Expect some compile errors the first time: this code was written without Xcode. Paste them to Claude.
+7. **Stream to the Mac:** on the Mac, `cd vision && python3 -m boardvision receive session1`; it prints the
+   Mac's address. On the iPhone, type that address, tap Lock exposure, then Stream. Allow Local Network when
+   iOS asks. Both on the travel router; no internet needed.
+8. **Read the depth:** `python3 -m boardvision depth session1 30 --corners '[[x,y],[x,y],[x,y],[x,y]]'`
+   (frame 30, corners of the 8x8 area in the saved JPEG) prints which squares hold a piece and how tall it is.
 
-## Build it
+What the app does now (written, NOT compiled or run): the camera with a level guide (green when pointing
+straight down), distance to the table from LiDAR, Snapshot, Record, **Lock exposure** (exposure and white
+balance, so the picture stops changing brightness), and **Stream** (about 6 frames a second of 1280-wide JPEG,
+LiDAR depth and its confidence, to the Mac).
 
-Needs a Mac with Xcode that supports your iPhone's iOS version, a free Apple ID for signing, and a cable.
-(Which Xcode needs which macOS: check Apple's Xcode page; your Mac's macOS version matters here.)
-
-Option A, with XcodeGen:
-```
-brew install xcodegen
-cd ios && xcodegen
-open BoardCam.xcodeproj
-```
-
-Option B, by hand: in Xcode, File → New → Project → iOS App, name it BoardCam, interface SwiftUI. Delete the
-generated ContentView and App files, drag in the three `.swift` files from `BoardCam/`, and in the target's
-Info tab add *Privacy - Camera Usage Description* and set *Application supports iTunes file sharing* and
-*Supports opening documents in place* to YES.
-
-Then pick your iPhone as the run target, set your team under Signing, and press Run.
+The Mac side is tested on synthetic data (HANDS-ON): `python3 -m pytest -q tests/test_depth.py
+tests/test_receiver.py` (6 passed: 64 of 64 squares right straight down, 25 degrees off to one side, with
+noise and gaps, after a move; 62 of 64 from 1.8 m with 1 cm noise). Real iPhone depth has not been seen yet.
 
 ## Next steps (in order)
 1. Make it compile and run; record a real game and a few snapshots.
 2. Run the Python prototype on them and see what breaks on real pieces.
 3. Move the board finding and square reading on to the phone (Core ML / Vision), so it follows the game live.
-4. Use the LiDAR depth to find the board plane and corners, and piece heights (it may tell a pawn from a king).
+4. Use the LiDAR depth for which squares are occupied (done on synthetic data: vision/boardvision/depth.py),
+   then combine it with the camera for whose piece it is; later find the board's corners from depth too.

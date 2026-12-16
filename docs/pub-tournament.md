@@ -76,6 +76,19 @@ ceiling is around 2.4 to 2.7 m (GENERATED estimate: measure the Welly).
   that board once, shortly after the press, knows which side has just moved, and so has far fewer moves to
   choose from. This is also what cuts processing to almost nothing between moves.
 - If the camera cannot match a pressed move within a few seconds, it raises a flag (section 3).
+- **One Pi per phone, wired for six buttons** (David's question, 16 Dec; GENERATED design): three games
+  x two buttons, even though two boards per phone is the safe number today, so the box does not change when
+  the tracker gets better.
+  - Pins (COMPUTED from the 40-pin header, about 26 usable GPIO): 6 buttons, 6 button lights (one each,
+    lit for the player whose clock is running; arcade-button lamps may need a transistor each), 2 for an
+    I2C bus carrying every time display (7-segment backpacks with their own addresses, up to 8 on one bus),
+    and 1 for an arbiter's pause button. That is 15 pins.
+  - Each game's two buttons and lamps plug in on one cable (6 wires: 2 buttons, 2 lamps, ground, power),
+    so a box serves boards up to a metre or two away. Software debouncing is needed on long wires.
+  - The clock runs on the Pi alone. WiFi only carries the presses out, and if the network drops the box
+    keeps time and sends the backlog later. Mains power with a power bank in between, so a pulled plug never
+    stops a game.
+  - Pi Zero 2 W rather than the original Zero plus dongle: built-in WiFi, one less thing to fall out.
 
 ## 3. Central feed and projector (GENERATED design)
 

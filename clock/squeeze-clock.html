@@ -1,0 +1,675 @@
+<title>Squeeze Clock</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root{--bg:#101217;--panel:#1b1f27;--line:#2c313c;--ink:#f5f1e8;--muted:#a0a6b2;--on:#f4c24d;--on-ink:#1b1405;--warn:#ff8a3d;--flag:#ff5a5a;--flag-ink:#2a0606;--good:#5fd39a;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;margin:0;min-height:100dvh;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+.page{max-width:620px;margin:0 auto;padding-block:8px 40px}
+h1{font-size:30px;margin:8px 0 4px;letter-spacing:-.01em}
+h2{font-size:22px;margin:4px 0 6px}
+h3{font-size:14px;margin:20px 0 8px;color:var(--muted);font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+.lede{color:var(--muted);margin:0 0 18px;line-height:1.5}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px;margin:0 0 14px;min-width:0}
+legend{padding:0 6px;color:var(--muted);font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.choices{display:flex;flex-wrap:wrap;gap:8px}
+.choice{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:9px 14px;cursor:pointer;min-height:44px}
+.choice[aria-pressed="true"]{background:var(--on);color:var(--on-ink);border-color:var(--on);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+input,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0;width:100%}
+.hint{font-size:14px;color:var(--muted);margin:10px 0 0;line-height:1.45}
+.go{width:100%;min-height:56px;border:0;border-radius:12px;background:var(--on);color:var(--on-ink);font-weight:700;font-size:19px;cursor:pointer;margin-top:10px}
+.go:disabled{opacity:.45;cursor:not-allowed}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer}
+.btn.primary{background:var(--on);color:var(--on-ink);border-color:var(--on);font-weight:700}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.err{color:var(--flag);font-size:14px;margin:8px 0 0}
+.home{display:grid;gap:10px;margin-top:18px}
+.home .btn{min-height:64px;font-size:18px;text-align:left;padding:12px 18px}
+.home .btn small{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+.home .btn.primary small{color:var(--on-ink)}
+.prow{display:grid;grid-template-columns:24px minmax(0,1fr) 124px 44px;gap:8px;align-items:center;margin-bottom:8px}
+.prow .n{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.prow .x{border:1px solid var(--line);background:var(--panel);border-radius:8px;height:44px;cursor:pointer}
+.formatbox{background:var(--panel);border-radius:12px;padding:12px 14px;line-height:1.5}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px}
+.card .vs{font-size:18px;font-weight:700;margin:0 0 4px;overflow-wrap:anywhere}
+.card .sub{color:var(--muted);font-size:14px;margin:0 0 10px;line-height:1.5}
+.card .acts{display:flex;gap:8px;flex-wrap:wrap}
+.done{color:var(--good)}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-size:13px}
+td.num,th.num{text-align:right}
+.res{margin:0 0 16px}
+.res .lab{margin:0 0 8px;color:var(--muted);font-size:14px}
+.champ{font-size:clamp(34px,9vw,64px);font-weight:700;margin:6px 0 4px;color:var(--on);overflow-wrap:anywhere}
+#play{position:fixed;inset:0;display:grid;grid-template-rows:1fr auto 1fr;gap:8px;padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));background:var(--bg)}
+.row{display:grid;gap:8px;min-height:0}
+.row.two{grid-template-columns:1fr 1fr}
+.row.top .zone{transform:rotate(180deg)}
+.zone{border:2px solid var(--line);background:var(--panel);border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px;cursor:pointer;min-width:0;min-height:0;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:background .12s}
+.zone .who{font-size:clamp(13px,2.4vw,17px);color:var(--muted);text-align:center;overflow-wrap:anywhere}
+.zone .time{font-size:clamp(40px,15vw,132px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.two .zone .time{font-size:clamp(34px,10vw,104px)}
+.zone .meta{font-size:clamp(12px,2.2vw,16px);color:var(--muted);text-align:center}
+.zone.on{background:var(--on);border-color:var(--on);color:var(--on-ink)}
+.zone.on .who,.zone.on .meta{color:var(--on-ink)}
+.zone.low.on{background:var(--warn);border-color:var(--warn)}
+.zone.flag{background:var(--flag);border-color:var(--flag);color:var(--flag-ink)}
+.zone.flag .who,.zone.flag .meta{color:var(--flag-ink)}
+.bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center}
+.bar .note{color:var(--muted);font-size:14px;text-align:center;flex-basis:100%}
+</style>
+
+<section id="home" class="page">
+  <h1>Squeeze Clock</h1>
+  <p class="lede">A chess clock that gets meaner as the game goes on, and a tournament runner for 2 to 18 players. Every match is two games at once: White on one board, Black on the other.</p>
+  <div class="home">
+    <button class="btn primary" id="hNew">New tournament<small>Enter the players once; their names follow them everywhere</small></button>
+    <button class="btn" id="hResume" hidden>Resume tournament<small id="hResumeSub"></small></button>
+    <button class="btn" id="hQuick">Quick clock<small>No names, no scores: just the clock</small></button>
+  </div>
+</section>
+
+<section id="quick" class="page" hidden>
+  <h2>Quick clock</h2>
+  <fieldset>
+    <legend>How many boards</legend>
+    <div class="choices" id="modes">
+      <button class="choice" data-mode="1" aria-pressed="false">One board</button>
+      <button class="choice" data-mode="2" aria-pressed="true">Two-board match</button>
+    </div>
+    <p class="hint" id="modehint"></p>
+  </fieldset>
+  <fieldset>
+    <legend>Round</legend>
+    <div class="choices" id="rounds"></div>
+    <div class="grid">
+      <label class="f">White starts with (min)<input id="wmin" inputmode="decimal"></label>
+      <label class="f">Black starts with (min)<input id="bmin" inputmode="decimal"></label>
+      <label class="f">Added, moves 1–15 (s)<input id="i1" inputmode="numeric"></label>
+      <label class="f">Moves 16–30 (s)<input id="i2" inputmode="numeric"></label>
+      <label class="f">Move 31 on (s)<input id="i3" inputmode="numeric"></label>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Players</legend>
+    <div class="grid">
+      <label class="f">Near side<input id="p1" value="Player 1" maxlength="20"></label>
+      <label class="f">Far side<input id="p2" value="Player 2" maxlength="20"></label>
+    </div>
+    <p class="hint">Put the phone flat between the boards. The far side's half is upside down so they can read it.</p>
+  </fieldset>
+  <button class="go" id="setbtn">Set the clocks</button>
+  <p class="err" id="qerr" hidden></p>
+  <p><button class="btn" data-home>Back</button></p>
+</section>
+
+<section id="tsetup" class="page" hidden>
+  <h2>New tournament</h2>
+  <p class="lede">Type each player's name and pick a skill tier. Tiers set the points for upsets: A strong, B middling, C newer.</p>
+  <div id="plist"></div>
+  <button class="btn" id="addp">Add player</button>
+  <h3>Scoring</h3>
+  <div class="choices" id="scoring">
+    <button class="choice" data-s="skill" aria-pressed="true">Skill points (upsets pay more)</button>
+    <button class="choice" data-s="straight" aria-pressed="false">Straight (1 a win, ½ a draw)</button>
+  </div>
+  <h3>Speed</h3>
+  <div class="choices" id="speed">
+    <button class="choice" data-g="0" aria-pressed="true">Standard</button>
+    <button class="choice" data-g="1" aria-pressed="false">Gentle (+3 minutes every round)</button>
+  </div>
+  <h3>The format</h3>
+  <div class="formatbox" id="fmt"></div>
+  <button class="go" id="tstart">Start the tournament</button>
+  <p class="err" id="terr" hidden></p>
+  <p><button class="btn" data-home>Back</button></p>
+</section>
+
+<section id="round" class="page" hidden>
+  <h2 id="rTitle"></h2>
+  <p class="lede" id="rSub"></p>
+  <div id="rMatches"></div>
+  <button class="go" id="rNext" disabled></button>
+  <h3>Standings</h3>
+  <div class="tablewrap"><table id="stand"></table></div>
+  <p class="hint" id="standNote"></p>
+  <p><button class="btn" data-home>Home</button></p>
+</section>
+
+<section id="results" class="page" hidden>
+  <h2 id="xTitle">Results</h2>
+  <p class="lede" id="xSub"></p>
+  <div id="xBoards"></div>
+  <button class="go" id="xSave" disabled>Save results</button>
+  <p><button class="btn" id="xBack">Back</button></p>
+</section>
+
+<section id="champ" class="page" hidden>
+  <p class="lede" style="margin:0">Champion</p>
+  <div class="champ" id="cName"></div>
+  <p class="lede" id="cSub"></p>
+  <h3>Final standings</h3>
+  <div class="tablewrap"><table id="cStand"></table></div>
+  <p><button class="btn primary" data-home>Home</button></p>
+</section>
+
+<section id="play" hidden aria-label="Clocks">
+  <div class="row top" id="rowTop"></div>
+  <div class="bar">
+    <button class="btn primary" id="startbtn">Start</button>
+    <button class="btn" id="pausebtn" hidden>Pause</button>
+    <button class="btn" id="resetbtn">Reset</button>
+    <button class="btn" id="resultbtn" hidden>Results</button>
+    <button class="btn" id="backbtn">Leave</button>
+    <span class="note" id="status"></span>
+  </div>
+  <div class="row bottom" id="rowBottom"></div>
+</section>
+
+<script>
+/* ---------- speeds ---------- */
+// Starting minutes and seconds added per move in three bands: moves 1-15, 16-30, 31 on.
+const PRESETS = {
+  cruise: {name:'Cruise', w:7, b:7, inc:[5,3,1]},
+  quick: {name:'Quick', w:5, b:5, inc:[3,2,1]},
+  turbo: {name:'Turbo', w:3, b:3, inc:[2,1,0]},
+  armageddon: {name:'Armageddon', w:4, b:3, inc:[0,0,0]},
+  family: {name:'Family (gentle)', w:10, b:10, inc:[5,5,5]}
+};
+const BAND_END = [15, 30];
+const TIERS = {A:1, B:2, C:3};
+const KEY = 'squeeze-tournament-v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SCREENS = ['home','quick','tsetup','round','results','champ','play'];
+function show(id) { for (const s of SCREENS) $(s).hidden = s !== id; window.scrollTo(0, 0); }
+document.querySelectorAll('[data-home]').forEach(b => b.addEventListener('click', goHome));
+
+/* ---------- saving: this device only, and the page works without it ---------- */
+let T = null;
+function save() { try { localStorage.setItem(KEY, JSON.stringify(T)); } catch (e) {} }
+function load() { try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+
+function goHome() {
+  stopClock();
+  const saved = T || load();
+  const live = !!(saved && saved.stage !== 'done');
+  $('hResume').hidden = !live;
+  if (live) { T = saved; $('hResumeSub').textContent = `${saved.players.length} players · ${stageLabel()}`; }
+  show('home');
+}
+$('hNew').addEventListener('click', () => { buildSetupRows(['', '', '']); show('tsetup'); });
+$('hResume').addEventListener('click', () => { T = T || load(); if (T) showRound(); });
+$('hQuick').addEventListener('click', () => show('quick'));
+
+/* ---------- quick clock ---------- */
+let qmode = 2;
+const roundsEl = $('rounds');
+for (const [key, r] of Object.entries(PRESETS)) {
+  const b = document.createElement('button');
+  b.className = 'choice'; b.textContent = r.name; b.dataset.round = key;
+  b.addEventListener('click', () => pickRound(key));
+  roundsEl.appendChild(b);
+}
+function pickRound(key) {
+  const r = PRESETS[key];
+  for (const b of roundsEl.children) b.setAttribute('aria-pressed', String(b.dataset.round === key));
+  $('wmin').value = r.w; $('bmin').value = r.b;
+  [$('i1').value, $('i2').value, $('i3').value] = r.inc;
+}
+function pickMode(m) {
+  qmode = m;
+  for (const b of $('modes').children) b.setAttribute('aria-pressed', String(Number(b.dataset.mode) === m));
+  $('modehint').textContent = m === 2
+    ? 'Two games at once against the same opponent: near side plays White on board A (their left) and Black on board B (their right). Each clock sits by its own board.'
+    : 'One game, one clock.';
+}
+for (const b of $('modes').children) b.addEventListener('click', () => pickMode(Number(b.dataset.mode)));
+pickRound('cruise'); pickMode(2);
+$('setbtn').addEventListener('click', () => {
+  const num = id => Number(String($(id).value).replace(',', '.'));
+  const w = num('wmin'), b = num('bmin'), inc = ['i1','i2','i3'].map(num);
+  let msg = '';
+  if (![w, b].every(v => v > 0 && v <= 180)) msg = 'Starting time must be more than 0 and at most 180 minutes.';
+  else if (!inc.every(v => Number.isFinite(v) && v >= 0 && v <= 120)) msg = 'Added time must be 0 to 120 seconds.';
+  if (msg) { $('qerr').textContent = msg; $('qerr').hidden = false; return; }
+  $('qerr').hidden = true;
+  startClock({boards:qmode, settings:{w, b, inc}, near:$('p1').value.trim() || 'Player 1', far:$('p2').value.trim() || 'Player 2', title:'', onResults:null});
+});
+for (const id of ['wmin','bmin','i1','i2','i3']) $(id).addEventListener('input', () => { $('qerr').hidden = true; });
+
+/* ---------- tournament setup ---------- */
+let scoring = 'skill', gentle = false;
+function buildSetupRows(names) { $('plist').innerHTML = ''; names.forEach(n => addRow(n)); refreshSetup(); }
+function addRow(name = '', tier = 'B') {
+  if ($('plist').children.length >= 18) return;
+  const d = document.createElement('div');
+  d.className = 'prow';
+  d.innerHTML = `<span class="n"></span><input maxlength="20" autocomplete="off" aria-label="Player name" placeholder="Name">
+    <select aria-label="Skill tier"><option value="A">A · strong</option><option value="B">B · middling</option><option value="C">C · newer</option></select>
+    <button class="x" aria-label="Remove player">✕</button>`;
+  d.querySelector('input').value = name;
+  d.querySelector('select').value = tier;
+  d.querySelector('input').addEventListener('input', () => { $('terr').hidden = true; });
+  d.querySelector('.x').addEventListener('click', () => { d.remove(); refreshSetup(); });
+  $('plist').appendChild(d);
+}
+$('addp').addEventListener('click', () => { addRow(); refreshSetup(); const ins = $('plist').querySelectorAll('input'); ins[ins.length - 1].focus(); });
+for (const b of $('scoring').children) b.addEventListener('click', () => {
+  scoring = b.dataset.s; for (const x of $('scoring').children) x.setAttribute('aria-pressed', String(x === b));
+});
+for (const b of $('speed').children) b.addEventListener('click', () => {
+  gentle = b.dataset.g === '1'; for (const x of $('speed').children) x.setAttribute('aria-pressed', String(x === b)); refreshSetup();
+});
+function setupRows() { return [...$('plist').children].map(r => ({name:r.querySelector('input').value.trim(), tier:r.querySelector('select').value})); }
+function refreshSetup() {
+  [...$('plist').children].forEach((r, i) => r.querySelector('.n').textContent = i + 1);
+  $('addp').disabled = $('plist').children.length >= 18;
+  $('terr').hidden = true;
+  $('fmt').textContent = formatText($('plist').children.length);
+}
+function formatOf(n) { return n === 2 ? 'duel' : n <= 6 ? 'rr' : 'swiss'; }
+function roundsFor(n) { const f = formatOf(n); return f === 'duel' ? 3 : f === 'rr' ? (n % 2 ? n : n - 1) : Math.min(5, Math.ceil(Math.log2(n)) + 1); }
+function presetFor(i, R) { return ['cruise', 'quick', 'turbo'][Math.min(2, Math.floor(i * 3 / R))]; }
+function formatText(n) {
+  if (n < 2) return 'Add at least two players.';
+  const R = roundsFor(n), per = Math.floor(n / 2), bye = n % 2 === 1;
+  const speeds = Array.from({length:R}, (_, i) => PRESETS[presetFor(i, R)].name).join(', ');
+  const g = gentle ? ' Gentle speed adds 3 minutes to every round.' : '';
+  if (n === 2) return `Duel: three double-board matches (${speeds}). Most points wins; if level, one Armageddon game decides it.${g}`;
+  const how = formatOf(n) === 'rr' ? 'Everyone plays everyone once' : 'Swiss: each round pairs players on similar scores, never the same pair twice';
+  return `${n} players. ${how}: ${R} rounds of ${per} match${per > 1 ? 'es' : ''} (${speeds}).` +
+    (bye ? ' One player sits out each round as the commentator, then comes back in.' : '') +
+    ` Then the top two play a Turbo Final; if it ends level, an Armageddon game decides it.${g}`;
+}
+$('tstart').addEventListener('click', () => {
+  const rows = setupRows();
+  let msg = '';
+  if (rows.length < 2) msg = 'Add at least two players.';
+  else if (rows.some(r => !r.name)) msg = 'Every player needs a name.';
+  else {
+    const seen = new Set();
+    for (const r of rows) { const k = r.name.toLowerCase(); if (seen.has(k)) { msg = `Two players are called "${r.name}". Make the names different.`; break; } seen.add(k); }
+  }
+  if (msg) { $('terr').textContent = msg; $('terr').hidden = false; return; }
+  const players = rows.map((r, i) => ({id:i, name:r.name, tier:r.tier}));
+  T = {v:1, players, scoring, gentle, format:formatOf(players.length), totalRounds:roundsFor(players.length),
+       rounds:[], stage:'rounds', final:null, champion:null};
+  if (T.format === 'rr') T.schedule = roundRobin(players.map(p => p.id));
+  newRound(); save(); showRound();
+});
+
+/* ---------- pairings ---------- */
+// Round robin, circle method: fix one seat, rotate the rest. An odd group gets an empty seat, which is the bye.
+function roundRobin(ids) {
+  const seats = ids.slice(); if (seats.length % 2) seats.push(null);
+  const n = seats.length, out = [];
+  for (let r = 0; r < n - 1; r++) {
+    const pairs = [];
+    for (let i = 0; i < n / 2; i++) { const a = seats[i], b = seats[n - 1 - i]; pairs.push(r % 2 ? [b, a] : [a, b]); }
+    out.push(pairs);
+    seats.splice(1, 0, seats.pop());
+  }
+  return out;
+}
+function played(a, b) { return T.rounds.some(r => r.matches.some(m => (m.x === a && m.y === b) || (m.x === b && m.y === a))); }
+// Swiss: the bye goes to the lowest-ranked player who has not had one; then pair from the top,
+// each with the next player they have not met (if everyone left has met them, the nearest anyway).
+function swissPairs() {
+  const order = standings().map(s => s.id);
+  let bye = null;
+  if (order.length % 2) {
+    const had = new Set(T.rounds.map(r => r.bye).filter(x => x !== null));
+    bye = [...order].reverse().find(id => !had.has(id));
+    if (bye === undefined) bye = order[order.length - 1];
+  }
+  const left = order.filter(id => id !== bye), pairs = [];
+  while (left.length) {
+    const a = left.shift();
+    let j = left.findIndex(b => !played(a, b));
+    if (j < 0) j = 0;
+    const b = left.splice(j, 1)[0];
+    pairs.push(T.rounds.length % 2 ? [b, a] : [a, b]);
+  }
+  return {pairs, bye};
+}
+function newRound() {
+  const i = T.rounds.length;
+  let pairs = [], bye = null;
+  if (T.format === 'duel') pairs = [i % 2 ? [1, 0] : [0, 1]];
+  else if (T.format === 'rr') { for (const [a, b] of T.schedule[i]) { if (a === null) bye = b; else if (b === null) bye = a; else pairs.push([a, b]); } }
+  else ({pairs, bye} = swissPairs());
+  T.rounds.push({n:i + 1, preset:presetFor(i, T.totalRounds), bye,
+    matches:pairs.map(([x, y], k) => ({id:`r${i + 1}m${k + 1}`, x, y, res:{A:null, B:null}}))});
+}
+
+/* ---------- points ---------- */
+// Per game. Skill points: a win over the same tier 2, one tier up 3, two tiers up 4, a tier down 1;
+// a draw 1 each, plus 1 to the lower tier when tiers differ. Straight: 1 a win, ½ a draw.
+const P = id => T.players[id];
+function gamePoints(winner, loser, draw) {
+  if (T.scoring === 'straight') return draw ? [0.5, 0.5] : [1, 0];
+  const tw = TIERS[P(winner).tier], tl = TIERS[P(loser).tier];
+  if (draw) return [1 + (tw > tl ? 1 : 0), 1 + (tl > tw ? 1 : 0)];
+  const d = tw - tl;   // positive when the loser is the stronger tier
+  return [d > 0 ? 2 + d : d === 0 ? 2 : 1, 0];
+}
+const byePoints = () => T.scoring === 'straight' ? 1 : 2;
+// Board A: x is White. Board B: y is White. A board's result is 'x', 'y' or 'd' (draw).
+function standings() {
+  const s = T.players.map(p => ({id:p.id, name:p.name, tier:p.tier, pts:0, w:0, d:0, l:0}));
+  for (const r of T.rounds) {
+    if (r.bye !== null) s[r.bye].pts += byePoints();
+    for (const m of r.matches) for (const k of ['A', 'B']) {
+      const res = m.res[k]; if (!res) continue;
+      if (res === 'd') { const [a, b] = gamePoints(m.x, m.y, true); s[m.x].pts += a; s[m.y].pts += b; s[m.x].d++; s[m.y].d++; }
+      else { const win = res === 'x' ? m.x : m.y, lose = res === 'x' ? m.y : m.x; s[win].pts += gamePoints(win, lose, false)[0]; s[win].w++; s[lose].l++; }
+    }
+  }
+  return s.sort((a, b) => b.pts - a.pts || b.w - a.w || TIERS[a.tier] - TIERS[b.tier] || a.name.localeCompare(b.name));
+}
+const fmtPts = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
+const fmtMin = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
+function speedOf(key) {
+  const p = PRESETS[key];
+  return T && T.gentle && key !== 'armageddon' ? {w:p.w + 3, b:p.b + 3, inc:p.inc} : {w:p.w, b:p.b, inc:p.inc};
+}
+function speedText(pr) { return `${fmtMin(pr.w)} minutes each, plus ${pr.inc[0]} s a move, then ${pr.inc[1]} s after move 15, then ${pr.inc[2]} s after move 30.`; }
+
+/* ---------- round screen ---------- */
+function stageLabel() { return T.stage === 'final' ? (T.final.kind === 'final' && !T.final.arm ? 'The Final' : 'Armageddon decider') : `round ${T.rounds.length} of ${T.totalRounds}`; }
+const matchDone = m => !!(m.res.A && m.res.B);
+const roundDone = r => r.matches.every(matchDone);
+function showRound() {
+  stopClock();
+  if (T.stage === 'done') return finish(T.champion, T.why || '');
+  if (T.stage === 'final') return showFinal();
+  const r = T.rounds[T.rounds.length - 1], pr = speedOf(r.preset), box = $('rMatches');
+  box.innerHTML = '';
+  $('rTitle').textContent = `Round ${r.n} of ${T.totalRounds}: ${PRESETS[r.preset].name}`;
+  $('rSub').textContent = speedText(pr) + (r.bye !== null ? ` ${P(r.bye).name} sits out this round and commentates (${fmtPts(byePoints())} point${byePoints() === 1 ? '' : 's'}).` : '');
+  r.matches.forEach((m, k) => box.appendChild(matchCard(m, `Match ${k + 1}`, `Round ${r.n} · match ${k + 1}`, pr)));
+  const done = roundDone(r);
+  $('rNext').disabled = !done;
+  $('rNext').textContent = !done ? 'Enter every result to carry on'
+    : r.n < T.totalRounds ? `Start round ${r.n + 1}` : T.format === 'duel' ? 'See who won' : 'Go to the Final';
+  renderStandings($('stand'));
+  $('standNote').textContent = T.scoring === 'skill' ? 'Skill points: upsets pay more. Ties broken by wins, then tier.' : 'Straight points: 1 a win, ½ a draw. Ties broken by wins, then tier.';
+  show('round');
+}
+function resText(m, k) {
+  const res = m.res[k]; if (!res) return 'to play';
+  if (res === 'd') return 'draw';
+  const white = k === 'A' ? m.x : m.y, winner = res === 'x' ? m.x : m.y;
+  return `${P(winner).name} won with ${winner === white ? 'White' : 'Black'}`;
+}
+function matchCard(m, label, clockTitle, pr) {
+  const d = document.createElement('div'); d.className = 'card';
+  const x = P(m.x).name, y = P(m.y).name, done = matchDone(m);
+  d.innerHTML = `<p class="vs"></p><p class="sub"></p><div class="acts"></div>`;
+  d.querySelector('.vs').textContent = label ? `${label}: ${x} v ${y}` : `${x} v ${y}`;
+  d.querySelector('.sub').innerHTML =
+    `Board A: ${esc(x)} White, ${esc(y)} Black · <span class="${m.res.A ? 'done' : ''}">${esc(resText(m, 'A'))}</span><br>` +
+    `Board B: ${esc(y)} White, ${esc(x)} Black · <span class="${m.res.B ? 'done' : ''}">${esc(resText(m, 'B'))}</span>`;
+  const play = document.createElement('button'); play.className = 'btn' + (done ? '' : ' primary'); play.textContent = 'Play on this device';
+  play.addEventListener('click', () => startClock({boards:2, settings:pr, near:x, far:y, title:clockTitle, onResults:(auto, times) => openResults(m, clockTitle, auto, times)}));
+  const enter = document.createElement('button'); enter.className = 'btn'; enter.textContent = done ? 'Change result' : 'Enter result';
+  enter.addEventListener('click', () => openResults(m, clockTitle, {}));
+  d.querySelector('.acts').append(play, enter);
+  return d;
+}
+function renderStandings(tbl) {
+  const s = standings();
+  tbl.innerHTML = `<thead><tr><th>#</th><th>Player</th><th>Tier</th><th class="num">Pts</th><th class="num">W</th><th class="num">D</th><th class="num">L</th></tr></thead><tbody>` +
+    s.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.name)}</td><td>${p.tier}</td><td class="num">${fmtPts(p.pts)}</td><td class="num">${p.w}</td><td class="num">${p.d}</td><td class="num">${p.l}</td></tr>`).join('') + '</tbody>';
+}
+$('rNext').addEventListener('click', () => {
+  if (T.stage !== 'rounds') return;
+  const r = T.rounds[T.rounds.length - 1];
+  if (!roundDone(r)) return;
+  if (r.n < T.totalRounds) { newRound(); save(); return showRound(); }
+  const s = standings();
+  if (T.format === 'duel') {
+    if (s[0].pts > s[1].pts) return finish(s[0].id, 'Most points over the three matches.');
+    T.final = {kind:'decider', x:s[0].id, y:s[1].id, res:{A:null, B:null}, arm:newArm(s[0].id, s[1].id)};
+  } else {
+    T.final = {kind:'final', x:s[0].id, y:s[1].id, res:{A:null, B:null}, arm:null};
+  }
+  T.stage = 'final'; save(); showRound();
+});
+
+/* ---------- final and Armageddon ---------- */
+// Armageddon: one game, White 4 minutes and Black 3, no added time; a draw counts as a win for Black. Colours by coin toss.
+function newArm(a, b) { const flip = Math.random() < 0.5; return {white:flip ? a : b, black:flip ? b : a, res:null}; }
+function showFinal() {
+  const F = T.final, box = $('rMatches');
+  box.innerHTML = '';
+  $('rNext').disabled = true; $('rNext').textContent = 'Enter the result to crown the champion';
+  renderStandings($('stand'));
+  $('standNote').textContent = 'The Final decides the champion; its games do not change these standings.';
+  if (!F.arm) {
+    const pr = speedOf('turbo');
+    $('rTitle').textContent = 'The Final: Turbo';
+    $('rSub').textContent = `The top two, ${P(F.x).name} and ${P(F.y).name}. ${speedText(pr)} If it ends level, an Armageddon game decides it.`;
+    box.appendChild(matchCard(F, '', 'The Final', pr));
+  } else {
+    const A = F.arm, pr = speedOf('armageddon');
+    $('rTitle').textContent = 'Armageddon';
+    $('rSub').textContent = `One game decides it. Coin toss: ${P(A.white).name} has White and 4 minutes; ${P(A.black).name} has Black and 3 minutes. No added time. A draw counts as a win for Black.`;
+    const d = document.createElement('div'); d.className = 'card';
+    d.innerHTML = `<p class="vs"></p><div class="acts"></div>`;
+    d.querySelector('.vs').textContent = `${P(A.white).name} (White) v ${P(A.black).name} (Black)`;
+    const play = document.createElement('button'); play.className = 'btn primary'; play.textContent = 'Play on this device';
+    play.addEventListener('click', () => startClock({boards:1, settings:pr, near:P(A.white).name, far:P(A.black).name, title:'Armageddon', onResults:(auto, times) => openArmResults(auto, times)}));
+    const enter = document.createElement('button'); enter.className = 'btn'; enter.textContent = 'Enter result';
+    enter.addEventListener('click', () => openArmResults({}));
+    d.querySelector('.acts').append(play, enter);
+    box.appendChild(d);
+  }
+  show('round');
+}
+function afterFinalSaved() {
+  const F = T.final, sc = r => r === 'x' ? [1, 0] : r === 'y' ? [0, 1] : [0.5, 0.5];
+  const [a1, b1] = sc(F.res.A), [a2, b2] = sc(F.res.B), a = a1 + a2, b = b1 + b2;
+  if (a > b) return finish(F.x, `Won the Final ${fmtPts(a)}–${fmtPts(b)}.`);
+  if (b > a) return finish(F.y, `Won the Final ${fmtPts(b)}–${fmtPts(a)}.`);
+  F.arm = newArm(F.x, F.y); save(); showRound();
+}
+
+/* ---------- results ---------- */
+let pick = null, saveAction = null;
+function choiceRow(label, opts, current, onPick) {
+  const d = document.createElement('div'); d.className = 'res';
+  d.innerHTML = `<p class="lab"></p><div class="choices"></div>`;
+  d.querySelector('.lab').textContent = label;
+  const ch = d.querySelector('.choices');
+  for (const [val, text] of opts) {
+    const b = document.createElement('button'); b.className = 'choice'; b.textContent = text;
+    b.setAttribute('aria-pressed', String(current === val));
+    b.addEventListener('click', () => { onPick(val); [...ch.children].forEach(c => c.setAttribute('aria-pressed', String(c === b))); });
+    ch.appendChild(b);
+  }
+  return d;
+}
+function openResults(m, title, auto, times) {
+  stopClock();
+  pick = {A:auto.A || m.res.A, B:auto.B || m.res.B};
+  $('xTitle').textContent = `Results: ${title}`;
+  $('xSub').textContent = auto.A || auto.B
+    ? 'A clock ran out, so that board is filled in. Check it: if the player with time left cannot possibly checkmate, it is a draw.'
+    : 'Tap who won each board.';
+  const box = $('xBoards'); box.innerHTML = '';
+  for (const k of ['A', 'B']) {
+    const white = k === 'A' ? m.x : m.y, black = k === 'A' ? m.y : m.x;
+    const side = id => id === m.x ? 'x' : 'y';
+    box.appendChild(choiceRow(`Board ${k}: ${P(white).name} (White) v ${P(black).name} (Black)`,
+      [[side(white), `${P(white).name} won`], ['d', 'Draw'], [side(black), `${P(black).name} won`]],
+      pick[k], v => { pick[k] = v; $('xSave').disabled = !(pick.A && pick.B); }));
+  }
+  $('xSave').disabled = !(pick.A && pick.B);
+  saveAction = () => {
+    if (!(pick.A && pick.B)) return;
+    m.res = {A:pick.A, B:pick.B}; if (times) m.times = {A:times[0], B:times[1]}; save();
+    if (T.stage === 'final' && m === T.final) return afterFinalSaved();
+    showRound();
+  };
+  show('results');
+}
+function openArmResults(auto, times) {
+  stopClock();
+  const A = T.final.arm;
+  // On the Armageddon clock the near player is White, so a flag result 'x' means White won.
+  let p = auto.A ? (auto.A === 'x' ? 'w' : 'b') : A.res;
+  $('xTitle').textContent = 'Result: Armageddon';
+  $('xSub').textContent = 'A draw counts as a win for Black.';
+  const box = $('xBoards'); box.innerHTML = '';
+  box.appendChild(choiceRow(`${P(A.white).name} (White) v ${P(A.black).name} (Black)`,
+    [['w', `${P(A.white).name} won`], ['b', `${P(A.black).name} won or drew`]], p, v => { p = v; $('xSave').disabled = false; }));
+  $('xSave').disabled = !p;
+  saveAction = () => { if (!p) return; A.res = p; if (times) A.times = times[0]; save(); finish(p === 'w' ? A.white : A.black, 'Won the Armageddon decider.'); };
+  show('results');
+}
+$('xSave').addEventListener('click', () => saveAction && saveAction());
+$('xBack').addEventListener('click', showRound);
+function finish(id, why) {
+  T.stage = 'done'; T.champion = id; T.why = why; save();
+  $('cName').textContent = P(id).name;
+  $('cSub').textContent = why;
+  renderStandings($('cStand'));
+  show('champ');
+}
+
+/* ---------- the clocks ---------- */
+// Only the side to move runs. Time is kept as "base" (ms left when this side's turn began) plus the moment it
+// began, so the display never drifts even if the phone skips frames.
+let C = null, raf = 0, wake = null, audio = null;
+function incFor(moveNo) { const s = C.settings.inc; return moveNo <= BAND_END[0] ? s[0] : moveNo <= BAND_END[1] ? s[1] : s[2]; }
+function left(board, c, now) {
+  const side = board.sides[c];
+  if (!C.started || board.over || board.turn !== c || C.paused) return side.base;
+  return side.base - (now - board.since);
+}
+function startClock(opts) {
+  stopClock();
+  const s = opts.settings;
+  C = {settings:s, started:false, paused:false, resetArm:0, opts, auto:{},
+       boards:Array.from({length:opts.boards}, () => ({turn:'w', since:0, over:false,
+         sides:{w:{base:s.w * 60000, moves:0, flag:false, thinks:[]}, b:{base:s.b * 60000, moves:0, flag:false, thinks:[]}}}))};
+  // Near player at the bottom, far player at the top (upside down). Board A: near is White. Board B: near is Black.
+  const top = $('rowTop'), bottom = $('rowBottom'), cls = opts.boards === 2 ? 'two' : 'one';
+  top.innerHTML = ''; bottom.innerHTML = '';
+  top.className = `row top ${cls}`; bottom.className = `row bottom ${cls}`;
+  C.zones = [];
+  C.boards.forEach((board, i) => {
+    const nearColour = i === 0 ? 'w' : 'b', farColour = nearColour === 'w' ? 'b' : 'w';
+    C.zones.push(zone(top, i, farColour, opts.far));
+    C.zones.push(zone(bottom, i, nearColour, opts.near));
+  });
+  $('startbtn').hidden = false; $('pausebtn').hidden = true; $('pausebtn').textContent = 'Pause';
+  $('resultbtn').hidden = !opts.onResults;
+  $('backbtn').textContent = opts.onResults ? 'Back' : 'Leave';
+  $('status').textContent = [opts.title, opts.boards === 2 ? `Board A on ${opts.near}'s left` : `${opts.near} sits nearest`].filter(Boolean).join(' · ');
+  show('play');
+  render();
+}
+function stopClock() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+function zone(parent, i, colour, name) {
+  const el = document.createElement('button');
+  el.className = 'zone';
+  const board = C.boards.length === 2 ? (i === 0 ? 'Board A' : 'Board B') + ' · ' : '';
+  el.innerHTML = `<span class="who"></span><span class="time"></span><span class="meta"></span>`;
+  el.querySelector('.who').textContent = `${board}${name} · ${colour === 'w' ? 'White' : 'Black'}`;
+  el.addEventListener('pointerdown', e => { e.preventDefault(); press(i, colour); });
+  el.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); press(i, colour); } });
+  parent.appendChild(el);
+  return {el, i, colour, time:el.querySelector('.time'), meta:el.querySelector('.meta'), warned:false};
+}
+function press(i, colour) {
+  if (!C || !C.started || C.paused) return;
+  const board = C.boards[i];
+  if (board.over || board.turn !== colour) return;   // only the lit clock can be pressed
+  const now = performance.now(), side = board.sides[colour], remaining = left(board, colour, now);
+  if (remaining <= 0) return flag(i, colour);
+  side.thinks.push(Math.round(side.base - remaining));   // ms spent on this move: kept for the commentary
+  side.moves += 1;
+  side.base = remaining + incFor(side.moves) * 1000;
+  board.turn = colour === 'w' ? 'b' : 'w';
+  board.since = now;
+  beep(660, .05);
+}
+function flag(i, colour) {
+  const board = C.boards[i];
+  board.sides[colour].base = 0; board.sides[colour].flag = true; board.over = true;
+  // In match terms the near player is x: on board A they are White, on board B Black.
+  C.auto[i === 0 ? 'A' : 'B'] = colour === (i === 0 ? 'w' : 'b') ? 'y' : 'x';
+  beep(220, .5);
+  if (C.boards.every(b => b.over)) $('pausebtn').hidden = true;
+}
+function fmt(ms) {
+  if (ms <= 0) return '0.0';
+  if (ms < 20000) return (Math.floor(ms / 100) / 10).toFixed(1);
+  const s = Math.ceil(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+function render() {
+  if (!C) return;
+  const now = performance.now();
+  for (const z of C.zones) {
+    const board = C.boards[z.i], side = board.sides[z.colour];
+    let ms = left(board, z.colour, now);
+    if (C.started && !C.paused && !board.over && board.turn === z.colour && ms <= 0) { flag(z.i, z.colour); ms = 0; }
+    const on = C.started && !board.over && board.turn === z.colour;
+    z.el.classList.toggle('on', on);
+    z.el.classList.toggle('low', on && ms < 10000);
+    z.el.classList.toggle('flag', side.flag);
+    if (on && !C.paused && ms < 10000 && !z.warned) { z.warned = true; beep(880, .08); }
+    if (ms >= 10000) z.warned = false;
+    z.time.textContent = fmt(ms);
+    const mv = side.moves + 1;
+    z.meta.textContent = side.flag ? 'Time!' : board.over ? 'Opponent out of time'
+      : `Move ${mv} · +${incFor(mv)}s` + (mv <= BAND_END[1] ? ` (drops after move ${mv <= BAND_END[0] ? BAND_END[0] : BAND_END[1]})` : '');
+    z.el.setAttribute('aria-label', `${z.el.querySelector('.who').textContent}: ${z.time.textContent}`);
+  }
+  raf = requestAnimationFrame(render);
+}
+$('startbtn').addEventListener('click', () => {
+  unlockAudio(); keepAwake();
+  const now = performance.now();
+  C.started = true;
+  for (const b of C.boards) b.since = now;   // White's clock starts on every board
+  $('startbtn').hidden = true; $('pausebtn').hidden = false;
+});
+$('pausebtn').addEventListener('click', () => {
+  const now = performance.now();
+  if (!C.paused) { for (const b of C.boards) if (!b.over) b.sides[b.turn].base = left(b, b.turn, now); C.paused = true; $('pausebtn').textContent = 'Resume'; }
+  else { for (const b of C.boards) b.since = now; C.paused = false; $('pausebtn').textContent = 'Pause'; }
+});
+$('resetbtn').addEventListener('click', () => {
+  const now = performance.now();
+  if (now - C.resetArm > 3000) { C.resetArm = now; $('status').textContent = 'Tap Reset again to clear the clocks'; return; }
+  startClock(C.opts);
+});
+// Thinking time per move for each board and colour, saved with the result (milliseconds).
+function clockTimes() { return C.boards.map(b => ({w:b.sides.w.thinks.slice(), b:b.sides.b.thinks.slice(), flag:b.sides.w.flag ? 'w' : b.sides.b.flag ? 'b' : null})); }
+$('resultbtn').addEventListener('click', () => { if (C && C.opts.onResults) C.opts.onResults(C.auto, clockTimes()); });
+$('backbtn').addEventListener('click', () => { const t = C && C.opts.onResults; stopClock(); if (t) showRound(); else show('quick'); });
+
+/* ---------- sound and screen ---------- */
+function unlockAudio() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { audio = null; } }
+function beep(freq, dur) {
+  if (!audio) return;
+  try { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = freq; g.gain.value = .15; o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + dur); } catch (e) {}
+}
+async function keepAwake() { try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch (e) { wake = null; } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C && C.started) keepAwake(); });
+
+goHome();
+</script>

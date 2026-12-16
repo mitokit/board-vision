@@ -64,6 +64,9 @@ td.num,th.num{text-align:right}
 .zone.flag{background:var(--flag);border-color:var(--flag);color:var(--flag-ink)}
 .zone.flag .who,.zone.flag .meta{color:var(--flag-ink)}
 .bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center}
+.zone.held{border-color:var(--flag);border-width:3px}
+.panel{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.btn.alarm{background:var(--flag);color:var(--flag-ink);border-color:var(--flag);font-weight:700}
 .bar .note{color:var(--muted);font-size:14px;text-align:center;flex-basis:100%}
 </style>
 
@@ -167,8 +170,11 @@ td.num,th.num{text-align:right}
     <button class="btn primary" id="startbtn">Start</button>
     <button class="btn" id="pausebtn" hidden>Pause</button>
     <button class="btn" id="resetbtn">Reset</button>
+    <button class="btn alarm" id="illegalbtn" hidden>Illegal move</button>
     <button class="btn" id="resultbtn" hidden>Results</button>
     <button class="btn" id="backbtn">Leave</button>
+    <div class="panel" id="illegalpanel" hidden></div>
+    <div class="panel" id="resumepanel" hidden></div>
     <span class="note" id="status"></span>
   </div>
   <div class="row bottom" id="rowBottom"></div>
@@ -503,7 +509,9 @@ function openResults(m, title, auto, times) {
   stopClock();
   pick = {A:auto.A || m.res.A, B:auto.B || m.res.B};
   $('xTitle').textContent = `Results: ${title}`;
-  $('xSub').textContent = auto.A || auto.B
+  const outs = times ? times.filter(t => t.out).length : 0;
+  $('xSub').textContent = outs ? 'A player made a second illegal move, so that board is filled in as a loss for them.'
+    : auto.A || auto.B
     ? 'A clock ran out, so that board is filled in. Check it: if the player with time left cannot possibly checkmate, it is a draw.'
     : 'Tap who won each board.';
   const box = $('xBoards'); box.innerHTML = '';
@@ -554,14 +562,14 @@ let C = null, raf = 0, wake = null, audio = null;
 function incFor(moveNo) { const s = C.settings.inc; return moveNo <= BAND_END[0] ? s[0] : moveNo <= BAND_END[1] ? s[1] : s[2]; }
 function left(board, c, now) {
   const side = board.sides[c];
-  if (!C.started || board.over || board.turn !== c || C.paused) return side.base;
+  if (!C.started || board.over || board.held || board.turn !== c || C.paused) return side.base;
   return side.base - (now - board.since);
 }
 function startClock(opts) {
   stopClock();
   const s = opts.settings;
   C = {settings:s, started:false, paused:false, resetArm:0, opts, auto:{},
-       boards:Array.from({length:opts.boards}, () => ({turn:'w', since:0, over:false,
+       boards:Array.from({length:opts.boards}, () => ({turn:'w', since:0, over:false, held:false, strikes:{w:0, b:0}, out:null,
          sides:{w:{base:s.w * 60000, moves:0, flag:false, thinks:[]}, b:{base:s.b * 60000, moves:0, flag:false, thinks:[]}}}))};
   // Near player at the bottom, far player at the top (upside down). Board A: near is White. Board B: near is Black.
   const top = $('rowTop'), bottom = $('rowBottom'), cls = opts.boards === 2 ? 'two' : 'one';
@@ -574,6 +582,7 @@ function startClock(opts) {
     C.zones.push(zone(bottom, i, nearColour, opts.near));
   });
   $('startbtn').hidden = false; $('pausebtn').hidden = true; $('pausebtn').textContent = 'Pause';
+  $('illegalbtn').hidden = true; $('illegalpanel').hidden = true; $('resumepanel').hidden = true;
   $('resultbtn').hidden = !opts.onResults;
   $('backbtn').textContent = opts.onResults ? 'Back' : 'Leave';
   $('status').textContent = [opts.title, opts.boards === 2 ? `Board A on ${opts.near}'s left` : `${opts.near} sits nearest`].filter(Boolean).join(' · ');
@@ -595,7 +604,7 @@ function zone(parent, i, colour, name) {
 function press(i, colour) {
   if (!C || !C.started || C.paused) return;
   const board = C.boards[i];
-  if (board.over || board.turn !== colour) return;   // only the lit clock can be pressed
+  if (board.over || board.held || board.turn !== colour) return;   // only the lit clock can be pressed
   const now = performance.now(), side = board.sides[colour], remaining = left(board, colour, now);
   if (remaining <= 0) return flag(i, colour);
   side.thinks.push(Math.round(side.base - remaining));   // ms spent on this move: kept for the commentary
@@ -625,16 +634,21 @@ function render() {
   for (const z of C.zones) {
     const board = C.boards[z.i], side = board.sides[z.colour];
     let ms = left(board, z.colour, now);
-    if (C.started && !C.paused && !board.over && board.turn === z.colour && ms <= 0) { flag(z.i, z.colour); ms = 0; }
-    const on = C.started && !board.over && board.turn === z.colour;
+    if (C.started && !C.paused && !board.held && !board.over && board.turn === z.colour && ms <= 0) { flag(z.i, z.colour); ms = 0; }
+    const on = C.started && !board.over && !board.held && board.turn === z.colour;
     z.el.classList.toggle('on', on);
     z.el.classList.toggle('low', on && ms < 10000);
-    z.el.classList.toggle('flag', side.flag);
+    z.el.classList.toggle('flag', side.flag || board.out === z.colour);
+    z.el.classList.toggle('held', board.held);
     if (on && !C.paused && ms < 10000 && !z.warned) { z.warned = true; beep(880, .08); }
     if (ms >= 10000) z.warned = false;
     z.time.textContent = fmt(ms);
     const mv = side.moves + 1;
-    z.meta.textContent = side.flag ? 'Time!' : board.over ? 'Opponent out of time'
+    const strikes = board.strikes[z.colour];
+    z.meta.textContent = board.out === z.colour ? 'Out: second illegal move'
+      : board.out ? 'Opponent out: second illegal move'
+      : board.held ? (strikes && board.lastOffender === z.colour ? `Illegal move · strike ${strikes} of 2 · take it back, then play a legal move` : 'Clocks stopped: illegal move')
+      : side.flag ? 'Time!' : board.over ? 'Opponent out of time'
       : `Move ${mv} · +${incFor(mv)}s` + (mv <= BAND_END[1] ? ` (drops after move ${mv <= BAND_END[0] ? BAND_END[0] : BAND_END[1]})` : '');
     z.el.setAttribute('aria-label', `${z.el.querySelector('.who').textContent}: ${z.time.textContent}`);
   }
@@ -645,20 +659,71 @@ $('startbtn').addEventListener('click', () => {
   const now = performance.now();
   C.started = true;
   for (const b of C.boards) b.since = now;   // White's clock starts on every board
-  $('startbtn').hidden = true; $('pausebtn').hidden = false;
+  $('startbtn').hidden = true; $('pausebtn').hidden = false; $('illegalbtn').hidden = false;
 });
 $('pausebtn').addEventListener('click', () => {
   const now = performance.now();
-  if (!C.paused) { for (const b of C.boards) if (!b.over) b.sides[b.turn].base = left(b, b.turn, now); C.paused = true; $('pausebtn').textContent = 'Resume'; }
-  else { for (const b of C.boards) b.since = now; C.paused = false; $('pausebtn').textContent = 'Pause'; }
+  if (!C.paused) { for (const b of C.boards) if (!b.over && !b.held) b.sides[b.turn].base = left(b, b.turn, now); C.paused = true; $('pausebtn').textContent = 'Resume'; }
+  else { for (const b of C.boards) if (!b.held) b.since = now; C.paused = false; $('pausebtn').textContent = 'Pause'; }
 });
 $('resetbtn').addEventListener('click', () => {
   const now = performance.now();
   if (now - C.resetArm > 3000) { C.resetArm = now; $('status').textContent = 'Tap Reset again to clear the clocks'; return; }
   startClock(C.opts);
 });
+// Illegal move, claimed by a player or the arbiter: that board's clocks stop and the alarm sounds.
+// First strike: the move is taken back and a legal move played, then the board is resumed.
+// Second strike by the same player in the same game: that player loses the game (David's rule, 16 Dec).
+function openIllegal() {
+  const pnl = $('illegalpanel'); pnl.innerHTML = '';
+  C.boards.forEach((board, i) => {
+    if (board.over) return;
+    for (const colour of ['w', 'b']) {
+      const near = colour === (i === 0 ? 'w' : 'b'), name = near ? C.opts.near : C.opts.far;
+      const b = document.createElement('button'); b.className = 'btn alarm';
+      b.textContent = `${C.boards.length === 2 ? (i === 0 ? 'Board A · ' : 'Board B · ') : ''}${name} (${colour === 'w' ? 'White' : 'Black'})`;
+      b.addEventListener('click', () => strike(i, colour));
+      pnl.appendChild(b);
+    }
+  });
+  const cancel = document.createElement('button'); cancel.className = 'btn'; cancel.textContent = 'Cancel';
+  cancel.addEventListener('click', () => { pnl.hidden = true; });
+  pnl.appendChild(cancel);
+  $('status').textContent = 'Who made the illegal move?';
+  pnl.hidden = false;
+}
+function strike(i, colour) {
+  const board = C.boards[i], now = performance.now();
+  $('illegalpanel').hidden = true;
+  if (!board.held && !board.over) { board.sides[board.turn].base = left(board, board.turn, now); board.held = true; }
+  board.strikes[colour] += 1; board.lastOffender = colour;
+  alarm();
+  if (board.strikes[colour] >= 2) {
+    board.out = colour; board.over = true; board.held = false;
+    C.auto[i === 0 ? 'A' : 'B'] = colour === (i === 0 ? 'w' : 'b') ? 'y' : 'x';   // the other player wins this game
+    $('status').textContent = 'Second illegal move: that player loses this game.';
+    if (C.boards.every(b => b.over)) { $('pausebtn').hidden = true; $('illegalbtn').hidden = true; }
+  } else {
+    $('status').textContent = 'Strike 1. Take the move back, play a legal one, then resume.';
+  }
+  showResume();
+}
+function showResume() {
+  const pnl = $('resumepanel'); pnl.innerHTML = '';
+  C.boards.forEach((board, i) => {
+    if (!board.held) return;
+    const b = document.createElement('button'); b.className = 'btn primary';
+    b.textContent = C.boards.length === 2 ? `Resume board ${i === 0 ? 'A' : 'B'}` : 'Resume';
+    b.addEventListener('click', () => { board.held = false; board.since = performance.now(); showResume(); $('status').textContent = ''; });
+    pnl.appendChild(b);
+  });
+  pnl.hidden = !pnl.children.length;
+}
+function alarm() { [0, 250, 500].forEach(t => setTimeout(() => { beep(988, .18); setTimeout(() => beep(523, .18), 120); }, t)); }
+$('illegalbtn').addEventListener('click', openIllegal);
+
 // Thinking time per move for each board and colour, saved with the result (milliseconds).
-function clockTimes() { return C.boards.map(b => ({w:b.sides.w.thinks.slice(), b:b.sides.b.thinks.slice(), flag:b.sides.w.flag ? 'w' : b.sides.b.flag ? 'b' : null})); }
+function clockTimes() { return C.boards.map(b => ({w:b.sides.w.thinks.slice(), b:b.sides.b.thinks.slice(), flag:b.sides.w.flag ? 'w' : b.sides.b.flag ? 'b' : null, strikes:{...b.strikes}, out:b.out})); }
 $('resultbtn').addEventListener('click', () => { if (C && C.opts.onResults) C.opts.onResults(C.auto, clockTimes()); });
 $('backbtn').addEventListener('click', () => { const t = C && C.opts.onResults; stopClock(); if (t) showRound(); else show('quick'); });
 

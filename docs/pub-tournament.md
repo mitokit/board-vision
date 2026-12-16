@@ -107,6 +107,15 @@ lean fix (section 1) are the route to 1.8 m. Not tried on real boards.
     stops a game.
   - Pi Zero 2 W rather than the original Zero plus dongle: built-in WiFi, one less thing to fall out.
 
+### Illegal moves (David's rules, 16 Dec)
+
+- An illegal move stops that board's clocks and sounds an alarm. The move is taken back, a legal one played,
+  and the board resumes.
+- A second illegal move by the same player in the same game: that player loses that game ("That game", tap).
+- With the camera: a move the camera cannot match to any legal move stops the board and sounds the alarm, but
+  the strike counts only when David confirms on the Mac: illegal (strike) or misread (no strike, resume)
+  ("You confirm", tap). The camera cannot tell the two apart on its own.
+
 ## 3. Central feed and projector (GENERATED design)
 
 - **The laptop.** One laptop on its own travel router (do not rely on pub WiFi). It runs a small server that

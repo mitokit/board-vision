@@ -178,6 +178,8 @@ def render_games(path: str, games: list[list[str]], fps: int = 10, size=(1280, 7
     boards = [chess.Board() for _ in games]
     lns = leans or [None] * len(games)
     truths = [[] for _ in games]
+    done_at = []      # frame number when each ply's hands have left the boards (when a player would press)
+    count = [0]
     vw = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
 
     def still(n):
@@ -185,6 +187,7 @@ def render_games(path: str, games: list[list[str]], fps: int = 10, size=(1280, 7
         drift = 1.0 + light_drift * ply / max(longest, 1)
         for _ in range(n):
             vw.write(compose(bg, tops, places, [], rng, light * drift, hand_scale))
+            count[0] += 1
 
     ply = 0
     longest = max(len(g) for g in games)
@@ -198,17 +201,19 @@ def render_games(path: str, games: list[list[str]], fps: int = 10, size=(1280, 7
                 truths[i].append(boards[i].san(mv))
                 plans.append((i, mv))
         drift = 1.0 + light_drift * ply / max(longest, 1)
-        _animate(vw, bg, boards, places, plans, rng, light * drift, fps, hold, lns, hand_scale, pattern)
+        count[0] += _animate(vw, bg, boards, places, plans, rng, light * drift, fps, hold, lns, hand_scale, pattern)
+        done_at.append(count[0])
         still(int(1.0 * fps))
         ply += 1
     vw.release()
-    return {"fps": fps, "games": truths}
+    return {"fps": fps, "games": truths, "done_at": done_at}
 
 
 def _animate(vw, bg, boards, places, plans, rng, light, fps, hold=0, lns=None, hand_scale=1.0, pattern=False):
     """Hand comes in from the near edge, picks up, carries, puts down, leaves."""
     steps = int(1.2 * fps)
     pushed: set[int] = set()
+    written = 0
     for f in range(steps + 1):
         s = f / steps
         tops, hands = [], []
@@ -238,9 +243,12 @@ def _animate(vw, bg, boards, places, plans, rng, light, fps, hold=0, lns=None, h
             ep = pl.to_frame(edge + np.array([0, 300.0]))
             hands.append((hp, ep, carried))
         vw.write(compose(bg, tops, places, hands, rng, light, hand_scale))
+        written += 1
         if hold and f == int(0.5 * steps):
             for _ in range(hold):  # hand frozen mid-move: same picture, fresh camera noise
                 vw.write(compose(bg, tops, places, hands, rng, light, hand_scale))
+                written += 1
+    return written
 
 
 def default_places(n: int, size) -> list[Placement]:

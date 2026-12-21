@@ -1,0 +1,104 @@
+[
+ {
+  "case": "3 boards touching, 1.5 m",
+  "when still": {
+   "games_right": "2/3",
+   "per_board": [
+    "3/18 (4 flags)",
+    "16/16",
+    "10/10"
+   ]
+  },
+  "on press (normal)": {
+   "games_right": "2/3",
+   "per_board": [
+    "3/18 (26 flags)",
+    "16/16",
+    "10/10"
+   ]
+  },
+  "on press (rushed)": {
+   "games_right": "2/3",
+   "per_board": [
+    "3/18 (26 flags)",
+    "16/16",
+    "10/10"
+   ]
+  }
+ },
+ {
+  "case": "3 boards touching, 1.8 m, inlaid squares",
+  "when still": {
+   "games_right": "3/3",
+   "per_board": [
+    "18/18",
+    "16/16",
+    "10/10"
+   ]
+  },
+  "on press (normal)": {
+   "games_right": "3/3",
+   "per_board": [
+    "18/18",
+    "16/16",
+    "10/10"
+   ]
+  },
+  "on press (rushed)": {
+   "games_right": "3/3",
+   "per_board": [
+    "18/18",
+    "16/16",
+    "10/10"
+   ]
+  }
+ },
+ {
+  "case": "1 board, hand frozen 1 s mid-move",
+  "when still": {
+   "games_right": "1/1",
+   "per_board": [
+    "18/18"
+   ]
+  },
+  "on press (normal)": {
+   "games_right": "1/1",
+   "per_board": [
+    "18/18"
+   ]
+  },
+  "on press (rushed)": {
+   "games_right": "1/1",
+   "per_board": [
+    "18/18"
+   ]
+  }
+ },
+ {
+  "case": "3 boards touching, 1.8 m, room light drifts 30%",
+  "when still": {
+   "games_right": "3/3",
+   "per_board": [
+    "18/18",
+    "16/16",
+    "10/10"
+   ]
+  },
+  "on press (normal)": {
+   "games_right": "3/3",
+   "per_board": [
+    "18/18",
+    "16/16",
+    "10/10"
+   ]
+  },
+  "on press (rushed)": {
+   "games_right": "3/3",
+   "per_board": [
+    "18/18",
+    "16/16",
+    "10/10"
+   ]
+  }
+ }
+]

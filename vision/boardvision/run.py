@@ -46,7 +46,10 @@ def draw(frame: np.ndarray, quads: list[BoardQuad], texts: list[str] | None = No
 
 
 def track_video(video_path: str, corners: list | None = None, max_boards: int = 4,
-                annotate: str | None = None, cfg: TrackerConfig | None = None, verbose: bool = False) -> dict:
+                annotate: str | None = None, cfg: TrackerConfig | None = None, verbose: bool = False,
+                presses: dict | None = None) -> dict:
+    """presses: {frame number: [(board index, white_pressed), ...]} from the clock. When given, boards are
+    read only when their clock is pressed (the clock says when a move is finished), not when the picture goes still."""
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         raise FileNotFoundError(video_path)
@@ -75,7 +78,13 @@ def track_video(video_path: str, corners: list | None = None, max_boards: int = 
         t = n / fps
         last = []
         for i, (q, tr) in enumerate(zip(quads, trackers)):
-            ev = tr.update(q.warp(frame, SIZE), t, ring=q.warp_with_margin(frame, SIZE))
+            if presses is None:
+                ev = tr.update(q.warp(frame, SIZE), t, ring=q.warp_with_margin(frame, SIZE))
+            else:
+                ev = None
+                for b, white in presses.get(n, []):
+                    if b == i:
+                        ev = tr.press(q.warp(frame, SIZE), t, white)
             if ev and verbose:
                 print(f"board {i + 1}  {t:6.1f}s  {ev.ply:3d}. {ev.san}  (cost {ev.cost:.2f})")
             last.append(tr.moves[-1].san if tr.moves else "")

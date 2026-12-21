@@ -183,6 +183,25 @@ class BoardTracker:
         self._checked_since_motion = True
         return self._read_change(top, t) if self.cfg.mode == "change" else self._read(top, t)
 
+    def press(self, top: np.ndarray, t: float, white_pressed: bool) -> MoveEvent | None:
+        """A player has just hit their clock button: their move is finished, so read the board now.
+
+        Why: the clock press is the one moment we know for certain that a move is complete and whose it
+        was, so the reader no longer has to guess when a hand has left the board. A press that matches no
+        legal move is flagged at once, while the players are still at the board to put it right.
+        """
+        assert self.cal is not None, "call start() first"
+        mover_white = self.board.turn == chess.WHITE
+        if white_pressed != mover_white:
+            self.notes.append(f"{t:.1f}s FLAG {'White' if white_pressed else 'Black'} pressed but it is "
+                              f"{'White' if mover_white else 'Black'}'s move (missed move, or a wrong press)")
+        before = len(self.moves)
+        ev = self._read_change(top, t)
+        if ev is None and len(self.moves) == before:
+            self.notes.append(f"{t:.1f}s FLAG clock pressed but no move could be read: check the board")
+        self._prev = self._small(top)
+        return ev
+
     # ---- change mode ---------------------------------------------------
     def _z(self, top: np.ndarray, ref: np.ndarray) -> np.ndarray:
         """How much each square differs from the reference, in multiples of a typical square's difference."""

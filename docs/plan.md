@@ -152,3 +152,34 @@ new reader at 1.8 m is the planning height for the rig: about 2.55 m above the f
    squares (the tracker can label its own footage once a game is followed correctly).
 4. Move it on to the phone (Core ML / Vision) to follow games live; then several boards in one view.
 5. Tournament layer: pairings, results and PGNs from each board (after the camera part works).
+
+
+## Clock and camera in one go (21 Dec)
+
+David asked whether move recording and his Pi chess clock (21 Oct chat, `chess_clock.py`, four boards on one
+screen, web control on port 8080, counts moves by presses) can be combined. GENERATED design: yes, with the
+clock in charge. Each press already means "my move is finished"; the clock sends {board, side, time left,
+think time} to the Mac, and the Mac reads that board from the camera at that moment.
+
+New: `BoardTracker.press(top, t, white_pressed)` and `track_video(..., presses=...)`.
+
+HANDS-ON: `python3 -m pytest -q tests/test_press.py` (1 passed: reads e4 and c5 on presses; flags a press
+with nothing moved, and a press on the wrong side). `python3 -m experiments.press` (results/press-21dec.json),
+synthetic video, games right, read-when-still vs on press (0.3 s after the hand leaves) vs rushed press
+(the frame the hand clears the board):
+
+| Case | When still | On press | Rushed press |
+|---|---|---|---|
+| 3 boards touching, 1.5 m | 2/3 | 2/3 | 2/3 |
+| 3 boards touching, 1.8 m, inlaid squares | 3/3 | 3/3 | 3/3 |
+| 1 board, hand frozen 1 s mid-move | 1/1 | 1/1 | 1/1 |
+| 3 boards touching, 1.8 m, light drifts 30% | 3/3 | 3/3 | 3/3 |
+
+So on drawn video pressing neither helps nor hurts the reading: the drawn hands are already handled. The
+1.5 m failure is a tall queen leaning into the next square, which timing cannot fix. (A first run with
+40 cm gaps between boards failed on the outer board at 1.8 m for the same reason; boards touching is the
+tested layout.) What the press adds is not in these numbers: exact clock times and think times per move,
+a check that the right side pressed, an immediate flag (so D85's stop-and-alarm can fire while players are
+at the board), and one read per move instead of every frame. UNVERIFIED on real boards and real presses.
+Also seen: after one failed read, every later press on that board fails too (26 flags), so the referee
+screen must let a person fix a move and carry on.

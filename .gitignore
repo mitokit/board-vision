@@ -5,3 +5,5 @@ __pycache__/
 .pytest_cache/
 ios/*.xcodeproj/
 ios/BoardCam/Info.plist
+session/
+session*/

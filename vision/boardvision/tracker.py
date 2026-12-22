@@ -105,6 +105,7 @@ class BoardTracker:
     _edge_ref: np.ndarray | None = None
     _edge_mask: np.ndarray | None = None
     _edge_since: float | None = None
+    candidates: list = field(default_factory=list)       # the best few moves at the last unsure read, for a referee to pick
 
     def start(self, top: np.ndarray, t: float = 0.0, ring: np.ndarray | None = None) -> None:
         self.cal = calibrate(top, self.board)
@@ -183,6 +184,30 @@ class BoardTracker:
         self._checked_since_motion = True
         return self._read_change(top, t) if self.cfg.mode == "change" else self._read(top, t)
 
+    def accept(self, moves: list, top: np.ndarray, t: float, note: str = "chosen by referee") -> MoveEvent | None:
+        """A person says which move (or two) was played, e.g. after a flag. Record it and look afresh from here."""
+        ev = None
+        self._refs.append(self._ref)
+        for mv in moves:
+            san = self.board.san(mv)
+            self.board.push(mv)
+            ev = MoveEvent(len(self.board.move_stack), san, mv.uci(), t, 0.0, 0.0, [note])
+            self.moves.append(ev)
+        self._ref = patches(top)
+        self.candidates = []
+        self.notes.append(f"{t:.1f}s {ev.san if ev else '?'} {note}")
+        return ev
+
+    def undo(self, t: float) -> str | None:
+        """Take back the last recorded move (a referee's correction)."""
+        if not self.moves or not self._refs:
+            return None
+        wrong = self.moves.pop()
+        self.board.pop()
+        self._ref = self._refs.pop()
+        self.notes.append(f"{t:.1f}s referee took back {wrong.san}")
+        return wrong.san
+
     def press(self, top: np.ndarray, t: float, white_pressed: bool) -> MoveEvent | None:
         """A player has just hit their clock button: their move is finished, so read the board now.
 
@@ -196,6 +221,7 @@ class BoardTracker:
             self.notes.append(f"{t:.1f}s FLAG {'White' if white_pressed else 'Black'} pressed but it is "
                               f"{'White' if mover_white else 'Black'}'s move (missed move, or a wrong press)")
         before = len(self.moves)
+        self.candidates = []
         ev = self._read_change(top, t)
         if ev is None and len(self.moves) == before:
             self.notes.append(f"{t:.1f}s FLAG clock pressed but no move could be read: check the board")
@@ -276,6 +302,7 @@ class BoardTracker:
         if not scored:
             return None
         best = scored[0]
+        self.candidates = scored[:3]
         margin = (scored[1][0] - best[0]) if len(scored) > 1 else 99.0
         if best[0] > self.cfg.change_max_cost or margin < self.cfg.change_min_margin:
             if t - self._last_uncertain > 1.0:

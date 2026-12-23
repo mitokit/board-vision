@@ -1,4 +1,7 @@
-opencv-python>=4.8
-numpy>=1.24
-python-chess>=1.10
+# Versions with ready-made downloads for macOS 13 (Ventura) on Apple silicon, Python 3.9 to 3.14 (checked 23 Dec).
+# OpenCV 5.x has none for Ventura, and 4.12 needs a numpy too old for Python 3.14, so pip tried to build from source.
+# Install with:  python3 -m pip install --user --only-binary=:all: -r requirements.txt
+opencv-python==4.11.0.86
+numpy>=1.26
+chess>=1.10,<2
 pytest>=7

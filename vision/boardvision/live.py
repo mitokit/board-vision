@@ -26,6 +26,7 @@ Keys in the window:
   p     pause or restart all clocks
   s     try again to find the starting position on boards not yet started
   f     full screen on or off (drag the window onto the projector first)
+  v     switch between the referee view and big clocks for the room (in place of the Pi's own screen)
   Esc   save and quit
   With --clock none:  q/w e/r t/y u/i are White/Black presses for boards 1-4 (the clock's own keyboard map).
 """
@@ -242,7 +243,60 @@ def mini_board(board: chess.Board, size: int) -> np.ndarray:
     return img
 
 
-def render(frame, boards: list[Board], focus: int, status: str, banner: str) -> np.ndarray:
+def side_colour(cb: dict | None, side: str):
+    """Colour for one side's time, as the Pi's screen shows it: green running, amber paused, red out of time."""
+    if not cb:
+        return (170, 170, 170)
+    if cb.get("state") == "flagged" and cb.get("loser") == side:
+        return (60, 60, 235)
+    if cb.get("active") == side and cb.get("state") == "running":
+        return (90, 210, 90)
+    if cb.get("active") == side and cb.get("state") == "paused":
+        return (40, 170, 240)
+    return (215, 215, 215)
+
+
+def flag_bar(width: int, banner: str) -> np.ndarray:
+    # a strip above the picture for flags: red with instructions when a board needs a referee
+    bar = np.full((64, width, 3), (0, 0, 170) if banner else (24, 24, 24), np.uint8)
+    for k, line in enumerate(wrap(banner or "Recording. Flags appear here.", width - 24, 0.6)[:2]):
+        text(bar, line, (12, 26 + 26 * k), 0.6, (255, 255, 255) if banner else (150, 150, 150), backing=False)
+    return bar
+
+
+def clock_view(boards: list[Board], clock: dict | None, banner: str, size=(1720, 720)) -> np.ndarray:
+    """Big clocks for the players to read across the room, one row per board (key v). Replaces the Pi's screen."""
+    w, h = size
+    img = np.full((h, w, 3), 18, np.uint8)
+    cbs = (clock or {}).get("boards", [])
+    if not cbs:
+        text(img, "No clock connected", (40, h // 2), 1.6, (60, 60, 235), 3, backing=False)
+        return np.vstack([flag_bar(w, banner), img])
+    row = h // max(1, len(boards))
+    big = min(4.0, row / 48)
+    for k, b in enumerate(boards):
+        cb = cbs[k] if k < len(cbs) else None
+        y0 = k * row
+        cv2.line(img, (0, y0), (w, y0), (60, 60, 60), 1)
+        name = (cb or {}).get("label") or b.label
+        text(img, f"{b.n + 1}. {name}", (40, y0 + int(row * 0.30)), min(1.4, big / 2.6), (0, 220, 255), 2, backing=False)
+        last = b.tr.moves[-1].san if b.tr and b.tr.moves else ""
+        if last:
+            num = (b.tr.moves[-1].ply + 1) // 2
+            text(img, f"last move {num}{'.' if b.tr.moves[-1].ply % 2 else '...'} {last}",
+                 (40, y0 + int(row * 0.62)), min(1.0, big / 3.6), (190, 190, 190), 1, backing=False)
+        if b.flag:
+            text(img, "CHECK THE MOVE", (40, y0 + int(row * 0.85)), min(1.0, big / 3.6), (60, 60, 235), 2, backing=False)
+        for j, (side, word) in enumerate((("W", "White"), ("B", "Black"))):
+            t = (cb or {}).get("white" if side == "W" else "black", "--:--")
+            x = int(w * (0.42 + 0.30 * j))
+            col = side_colour(cb, side)
+            text(img, word, (x, y0 + int(row * 0.22)), min(1.0, big / 3.6), (150, 150, 150), 1, backing=False)
+            text(img, str(t), (x, y0 + int(row * 0.78)), big, col, max(2, int(big * 2)), backing=False)
+    return np.vstack([flag_bar(w, banner), img])
+
+
+def render(frame, boards: list[Board], focus: int, status: str, banner: str, clock: dict | None = None) -> np.ndarray:
     h, w = frame.shape[:2]
     scale = 1280 / w
     view = frame.copy()
@@ -271,24 +325,26 @@ def render(frame, boards: list[Board], focus: int, status: str, banner: str) -> 
             text(panel, b.problem[:34], (x, y0 + 56), 0.45, (80, 80, 255))
             text(panel, b.problem[34:68], (x, y0 + 76), 0.45, (80, 80, 255))
             continue
+        cbs = (clock or {}).get("boards", [])
+        cb = cbs[k] if k < len(cbs) else None
+        if cb:
+            text(panel, f"W {cb.get('white', '')}", (x, y0 + 56), 0.6, side_colour(cb, "W"))
+            text(panel, f"B {cb.get('black', '')}", (x + 100, y0 + 56), 0.6, side_colour(cb, "B"))
         moves = b.tr.moves if b.tr else []
-        tail = moves[-6:]
+        tail = moves[-5:] if cb else moves[-6:]
+        top_y = y0 + (82 if cb else 56)
         for j, ev in enumerate(tail):
             num = (ev.ply + 1) // 2
             s = f"{num}{'.' if ev.ply % 2 else '...'} {ev.san}"
             if b.clocks.get(ev.ply):
                 s += f"  {b.clocks[ev.ply]}"
-            text(panel, s, (x, y0 + 56 + 20 * j), 0.5)
+            text(panel, s, (x, top_y + 20 * j), 0.5)
         sw, sb = b.strikes[True], b.strikes[False]
         if sw or sb:
             text(panel, f"strikes W {sw}  B {sb}", (x, y0 + row - 14), 0.5, (80, 160, 255))
     out = np.hstack([view, panel])
     text(out, status, (12, out.shape[0] - 14), 0.55)
-    # a strip above the picture for flags: red with instructions when a board needs a referee
-    bar = np.full((64, out.shape[1], 3), (0, 0, 170) if banner else (24, 24, 24), np.uint8)
-    for k, line in enumerate(wrap(banner or "Recording. Flags appear here.", out.shape[1] - 24, 0.6)[:2]):
-        text(bar, line, (12, 26 + 26 * k), 0.6, (255, 255, 255) if banner else (150, 150, 150), backing=False)
-    return np.vstack([bar, out])
+    return np.vstack([flag_bar(out.shape[1], banner), out])
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -403,6 +459,7 @@ def main(argv: list[str] | None = None) -> None:
     log = open(os.path.join(a.out, "presses.jsonl"), "a")
     pending: list = []         # (due time, event)
     focus, banner = 0, ""
+    big_clocks = False      # v: big clocks for the room, in place of the Pi's own screen
     paused_by_us = False
     t_start = time.monotonic()
     n = 0
@@ -511,7 +568,11 @@ def main(argv: list[str] | None = None) -> None:
             if not a.headless:
                 ok_clock = "no clock (keyboard presses)" if not watcher else (
                     "clock connected" if watcher.ok else f"clock NOT connected: {watcher.error}")
-                cv2.imshow(win, render(frame, boards, focus, f"{ok_clock}   |   {a.out}", banner))
+                latest = watcher.latest if watcher else None
+                if big_clocks:
+                    cv2.imshow(win, clock_view(boards, latest, banner))
+                else:
+                    cv2.imshow(win, render(frame, boards, focus, f"{ok_clock}   |   {a.out}", banner, latest))
                 key = cv2.waitKey(1) & 0xFF
             if key == 255 or key == -1:
                 continue
@@ -525,6 +586,8 @@ def main(argv: list[str] | None = None) -> None:
             elif key == ord("p") and watcher:
                 watcher.toggle_pause()
                 paused_by_us = False
+            elif key == ord("v"):
+                big_clocks = not big_clocks
             elif key == ord("f"):
                 full = cv2.getWindowProperty(win, cv2.WND_PROP_FULLSCREEN) == cv2.WINDOW_FULLSCREEN
                 cv2.setWindowProperty(win, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_NORMAL if full else cv2.WINDOW_FULLSCREEN)

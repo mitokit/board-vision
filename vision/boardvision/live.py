@@ -56,6 +56,19 @@ ALARM = "/System/Library/Sounds/Sosumi.aiff"   # ships with macOS
 PRESS_KEYS = {ord("q"): (0, True), ord("w"): (0, False), ord("e"): (1, True), ord("r"): (1, False),
               ord("t"): (2, True), ord("y"): (2, False), ord("u"): (3, True), ord("i"): (3, False)}
 PANEL_W = 440
+# colour words for --colours, matched to bottle caps; any #rrggbb also works
+COLOUR_WORDS = {"red": "#c62828", "blue": "#1565c0", "green": "#2e7d32", "yellow": "#f9a825", "orange": "#ef6c00",
+                "purple": "#6a1b9a", "pink": "#d81b60", "teal": "#00897b", "white": "#e0e0e0", "black": "#424242",
+                "gold": "#c9a227", "silver": "#9e9e9e"}
+
+
+def colour_hex(word: str) -> str | None:
+    w = word.strip().lower()
+    if w in COLOUR_WORDS:
+        return COLOUR_WORDS[w]
+    if len(w) == 7 and w.startswith("#"):
+        return w
+    return None
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -107,7 +120,7 @@ class ClockWatcher(threading.Thread):
                 if a.get("state") == "running" and b.get("state") == "running" and a.get("active") != b.get("active"):
                     presses = [a.get("active") == "W"]
             for white in presses:
-                self.events.put(("press", i, white, now, times, b.get("label", f"Board {i + 1}")))
+                self.events.put(("press", i, white, now, times, b.get("name")))
 
     def running(self) -> bool:
         return bool(self.latest) and any(b.get("state") == "running" for b in self.latest.get("boards", []))
@@ -171,6 +184,8 @@ class Board:
         self.pending_clock = None             # clock time at a flagged press, kept for the referee's chosen move
         self.game_no = 1
         self.presses = 0
+        self.fixed_name = False               # True when named on the Mac (--names): the clock's name doesn't replace it
+        self.colour = None                    # board colour from --colours, e.g. its bottle cap
 
     def start(self, frame: np.ndarray, t: float) -> None:
         tr = BoardTracker(cfg=TrackerConfig(mode="change"))
@@ -266,6 +281,14 @@ def flag_bar(width: int, banner: str) -> np.ndarray:
 
 def clock_view(boards: list[Board], clock: dict | None, banner: str, size=(1920, 1080)) -> np.ndarray:
     """The players' clock screen (key v), in place of the Pi's own screen: drawn like the Pi's (clockface.py)."""
+    if clock and clock.get("boards"):
+        # names and colours set on the Mac (--names, --colours) win over the clock's own
+        clock = dict(clock, boards=[dict(cb) for cb in clock["boards"]])
+        for b, cb in zip(boards, clock["boards"]):
+            if b.fixed_name:
+                cb["name"] = b.label
+            if b.colour:
+                cb["color"] = b.colour
     extras = []
     for b in boards:
         last = ""
@@ -337,7 +360,11 @@ def render(frame, boards: list[Board], focus: int, status: str, banner: str, clo
         mb = mini_board(b.tr.board if b.tr else chess.Board(), row - 24)
         panel[y0 + 12:y0 + 12 + mb.shape[0], 10:10 + mb.shape[1]] = mb
         x = 22 + mb.shape[1]
-        text(panel, f"{b.n + 1}. {b.label}", (x, y0 + 30), 0.6, (0, 220, 255))
+        name_colour = (0, 220, 255)
+        if b.colour:      # the board's own colour (its bottle cap), lightened a little to read on the dark panel
+            r, g, bl = (int(b.colour[j:j + 2], 16) for j in (1, 3, 5))
+            name_colour = (min(255, bl + 60), min(255, g + 60), min(255, r + 60))
+        text(panel, f"{b.n + 1}. {b.label}", (x, y0 + 30), 0.6, name_colour)
         if b.problem:
             text(panel, b.problem[:34], (x, y0 + 56), 0.45, (80, 80, 255))
             text(panel, b.problem[34:68], (x, y0 + 76), 0.45, (80, 80, 255))
@@ -432,6 +459,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--no-alarm", action="store_true", help="flag quietly: don't stop the clocks or sound the alarm")
     ap.add_argument("--speak", action="store_true", help="say each move out loud (Mac)")
     ap.add_argument("--event", default="Board vision run-through")
+    ap.add_argument("--names", help='board names in clock order, e.g. "Dark Star,Non Filtrato"')
+    ap.add_argument("--colours", help='board colours in clock order, words or #rrggbb, e.g. "red,blue"')
     ap.add_argument("--headless", action="store_true", help="no window (for tests)")
     ap.add_argument("--realtime", action="store_true", help="play a --video at its real speed")
     ap.add_argument("--max-seconds", type=float, default=0)
@@ -464,6 +493,13 @@ def main(argv: list[str] | None = None) -> None:
         corners = click_corners(frame, a.boards)
     json.dump(corners, open(os.path.join(a.out, "corners.json"), "w"))
     boards = [Board(i, BoardQuad(order_corners(np.float32(c)), 0.0)) for i, c in enumerate(corners)]
+    for b, name in zip(boards, (a.names or "").split(",") if a.names else []):
+        if name.strip():
+            b.label, b.fixed_name = name.strip()[:24], True
+    for b, word in zip(boards, (a.colours or "").split(",") if a.colours else []):
+        b.colour = colour_hex(word)
+        if word.strip() and not b.colour:
+            print(f"Colour '{word.strip()}' not recognised: use a word like red or blue, or #rrggbb")
     for b in boards:
         b.start(frame, 0.0)
         print(f"Board {b.n + 1}: " + (b.problem or f"starting position found (fit {b.tr.cal.fit:.2f})"))
@@ -517,7 +553,8 @@ def main(argv: list[str] | None = None) -> None:
         if i >= len(boards):
             return
         b = boards[i]
-        b.label = label or b.label
+        if label and not b.fixed_name:
+            b.label = label
         rec = {"t": round(now(), 2), "board": i + 1, "side": "white" if white else "black",
                "clock": times.get("white" if white else "black")}
         if not b.tr:

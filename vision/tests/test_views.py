@@ -31,3 +31,21 @@ def test_views_draw():
     assert draw_clocks(four, banner="Board 2: check the move").shape == (1080, 1920, 3)
     assert live.side_colour(CLOCK["boards"][0], "B") == (90, 210, 90)    # Black's clock running: green
     assert live.side_colour(CLOCK["boards"][1], "W") == (60, 60, 235)    # White out of time: red
+
+
+def test_names_and_colours_from_the_mac_win():
+    bs = boards()
+    bs[0].label, bs[0].fixed_name, bs[0].colour = "Dark Star", True, live.colour_hex("red")
+    bs[1].label, bs[1].fixed_name, bs[1].colour = "Non Filtrato", True, live.colour_hex("blue")
+    seen = {}
+    import boardvision.clockface as cf
+    real = cf.draw_clocks
+    cf.draw_clocks = lambda clock, extras, banner, size: seen.update(clock=clock) or real(clock, extras, banner, size)
+    try:
+        live.clock_view(bs, CLOCK, "")
+    finally:
+        cf.draw_clocks = real
+    names = [(b["name"], b["color"]) for b in seen["clock"]["boards"]]
+    assert names == [("Dark Star", "#c62828"), ("Non Filtrato", "#1565c0")]
+    assert CLOCK["boards"][0].get("name") is None          # the clock's own data is left alone
+    assert live.colour_hex("Blue") == "#1565c0" and live.colour_hex("#123abc") == "#123abc" and live.colour_hex("tartan") is None

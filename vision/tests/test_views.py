@@ -24,6 +24,10 @@ def test_views_draw():
         a = live.render(frame, boards(), 0, "status", "Board 2: flag", clock)
         b = live.clock_view(boards(), clock, "")
         assert a.shape[1] > 1280 and a.ndim == 3
-        assert b.shape == (64 + 720, 1720, 3)
+        assert b.shape == (1080, 1920, 3)
+    from boardvision.clockface import draw_clocks, seconds
+    assert seconds("0:19") == 19 and seconds("9.8") == 9.8
+    four = {"count": 4, "boards": [dict(CLOCK["boards"][0], name=f"Table {i}", color="#e8731a") for i in range(4)]}
+    assert draw_clocks(four, banner="Board 2: check the move").shape == (1080, 1920, 3)
     assert live.side_colour(CLOCK["boards"][0], "B") == (90, 210, 90)    # Black's clock running: green
     assert live.side_colour(CLOCK["boards"][1], "W") == (60, 60, 235)    # White out of time: red

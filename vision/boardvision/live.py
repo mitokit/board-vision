@@ -264,8 +264,25 @@ def flag_bar(width: int, banner: str) -> np.ndarray:
     return bar
 
 
-def clock_view(boards: list[Board], clock: dict | None, banner: str, size=(1720, 720)) -> np.ndarray:
-    """Big clocks for the players to read across the room, one row per board (key v). Replaces the Pi's screen."""
+def clock_view(boards: list[Board], clock: dict | None, banner: str, size=(1920, 1080)) -> np.ndarray:
+    """The players' clock screen (key v), in place of the Pi's own screen: drawn like the Pi's (clockface.py)."""
+    extras = []
+    for b in boards:
+        last = ""
+        if b.tr and b.tr.moves:
+            ev = b.tr.moves[-1]
+            last = f"{(ev.ply + 1) // 2}{'.' if ev.ply % 2 else '...'} {ev.san}"
+        extras.append({"last": last, "check": bool(b.flag)})
+    try:
+        from .clockface import draw_clocks
+        return draw_clocks(clock, extras, banner, size)
+    except ImportError:            # Pillow not installed: a plainer version, with a note
+        return plain_clock_view(boards, clock, banner or "Install Pillow for the full clock design: "
+                                "python3 -m pip install --user --only-binary=:all: pillow", (size[0], size[1] - 64))
+
+
+def plain_clock_view(boards: list[Board], clock: dict | None, banner: str, size=(1920, 1016)) -> np.ndarray:
+    """Big clocks drawn with OpenCV alone, one row per board."""
     w, h = size
     img = np.full((h, w, 3), 18, np.uint8)
     cbs = (clock or {}).get("boards", [])

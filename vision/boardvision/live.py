@@ -25,6 +25,7 @@ Keys in the window:
   z     take back the last move on that board
   p     pause or restart all clocks
   s     try again to find the starting position on boards not yet started
+  f     full screen on or off (drag the window onto the projector first)
   Esc   save and quit
   With --clock none:  q/w e/r t/y u/i are White/Black presses for boards 1-4 (the clock's own keyboard map).
 """
@@ -524,6 +525,9 @@ def main(argv: list[str] | None = None) -> None:
             elif key == ord("p") and watcher:
                 watcher.toggle_pause()
                 paused_by_us = False
+            elif key == ord("f"):
+                full = cv2.getWindowProperty(win, cv2.WND_PROP_FULLSCREEN) == cv2.WINDOW_FULLSCREEN
+                cv2.setWindowProperty(win, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_NORMAL if full else cv2.WINDOW_FULLSCREEN)
             elif key == ord("s"):
                 for b in boards:
                     if not b.tr:

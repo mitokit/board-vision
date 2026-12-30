@@ -942,20 +942,50 @@ def main():
               "lock": threading.Lock(), "features": load_features(), "recorders": {}}
     _web = start_web(shared)
 
+    # Stop cleanly when systemd (or Ctrl-C) says so, even while waiting for the screen: set before pygame starts,
+    # because SDL only takes these signals over when nobody else has.
+    import signal
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
     pygame.init()
-    try:
-        if "--windowed" in sys.argv:
-            screen = pygame.display.set_mode((1280, 720))
+    real_driver = os.environ.get("SDL_VIDEODRIVER")       # kmsdrm from the service file, or unset on a desktop
+
+    def open_screen():
+        """The real HDMI screen, or None if it is not there (yet)."""
+        if real_driver:
+            os.environ["SDL_VIDEODRIVER"] = real_driver
         else:
-            screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
-    except pygame.error as e:
-        # No screen plugged in (seen 30 Dec: the clock crashed and took its web page with it). The clock must
-        # still run, buttons and web page included, so draw to an invisible screen instead.
-        print(f"No display ({e}); running without a screen. Plug one in and restart to see the clock.")
+            os.environ.pop("SDL_VIDEODRIVER", None)
+        try:
+            pygame.display.quit()
+            pygame.display.init()
+            if "--windowed" in sys.argv:
+                return pygame.display.set_mode((1280, 720))
+            return pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        except pygame.error as e:
+            print(f"No display yet ({e})", flush=True)
+            return None
+
+    def invisible_screen():
+        # No screen (seen 30 Dec: the clock crashed and took its web page with it). The clock, buttons and web
+        # page must keep running, so draw to an invisible screen and keep trying the real one (below).
         pygame.display.quit()
         os.environ["SDL_VIDEODRIVER"] = "dummy"
         pygame.display.init()
-        screen = pygame.display.set_mode((1280, 720))
+        return pygame.display.set_mode((1280, 720))
+
+    # At boot the service can start before the HDMI screen is ready (seen 30 Dec: the clock ran, but on an
+    # invisible screen, so nothing showed). Give the screen up to 30 s before running without one.
+    screen = None
+    for _ in range(15):
+        screen = open_screen()
+        if screen is not None:
+            break
+        time.sleep(2)
+    headless = screen is None
+    if headless:
+        print("Running without a screen; will keep looking for one every 10 s.", flush=True)
+        screen = invisible_screen()
+    next_look = time.monotonic() + 10
     pygame.mouse.set_visible(False)
     pygame.display.set_caption("Chess clock")
     tick = pygame.time.Clock()
@@ -1030,6 +1060,15 @@ def main():
         for g in games[:view["count"]]:
             g.update(now)
         shared["snapshot"] = snapshot(games, view["count"], now)
+        if headless and now >= next_look:        # a screen plugged in (or woken) after boot: show the clock on it
+            next_look = now + 10
+            found = open_screen()
+            if found is not None:
+                screen, headless = found, False
+                pygame.mouse.set_visible(False)
+                print("Screen found; the clock is showing.", flush=True)
+            else:
+                screen = invisible_screen()
         draw(screen, games, view["count"], now)
         pygame.display.flip()
         tick.tick(FPS)

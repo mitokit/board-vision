@@ -115,7 +115,7 @@ def draw_clocks(clock: dict | None, extras: list | None = None, banner: str = ""
         rule_x = x + 24 + d.textlength(name, font=mid) + 20
         d.text((rule_x, hy), fit(d, str(g.get("label", "")), mid, x + cw - 24 - rule_x), font=mid, fill=MUTED, anchor="lm")
         state, active, loser = g.get("state"), g.get("active"), g.get("loser")
-        for r, side in enumerate("WB"):
+        for r, side in enumerate("BW" if g.get("black_top") else "WB"):   # match where the players sit
             ry = y + head_h + r * row_h
             box = (x + 18, ry, x + cw - 18, ry + row_h - 8)
             t = g.get("white" if side == "W" else "black", "")
@@ -127,17 +127,20 @@ def draw_clocks(clock: dict | None, extras: list | None = None, banner: str = ""
                 colour = ORANGE if left is not None and left < 20 else GREEN
             elif state == "paused" and active == side:
                 colour = AMBER
-            d.rounded_rectangle(box, radius=12, fill=colour)
-            d.text((box[0] + 16, box[1] + 10), "WHITE" if side == "W" else "BLACK", font=small, fill=TEXT, anchor="lt")
+            nxt = state == "paused" and active == side
+            d.rounded_rectangle(box, radius=12, fill=colour, outline=TEXT if nxt else None, width=4 if nxt else 0)
+            who = g.get("white_player" if side == "W" else "black_player") or ""     # names from the Squeeze Clock round
+            d.text((box[0] + 16, box[1] + 10), ("WHITE" if side == "W" else "BLACK") + (f"  {who}" if who else "") +
+                   ("  - NEXT TO MOVE" if nxt else ""), font=small, fill=TEXT, anchor="lt")
             d.text((box[2] - 24, (box[1] + box[3]) // 2), str(t), font=big, fill=TEXT, anchor="rm")
         if ex.get("check"):
             msg, colour = "CHECK THE MOVE", (255, 120, 120)
         elif state == "idle":
-            msg, colour = "Black presses to start White's clock", MUTED
+            msg, colour = (f"{g['event']}: Black starts" if g.get("event") else "Black presses to start White's clock"), MUTED
         elif state == "paused":
-            msg, colour = "PAUSED", MUTED
+            msg, colour = f"PAUSED: {'White' if active == 'W' else 'Black'} next. Tap both to resume", MUTED
         elif state == "flagged":
-            msg, colour = f"{'White' if loser == 'W' else 'Black'} out of time - hold both buttons to reset", MUTED
+            msg, colour = f"{'White' if loser == 'W' else 'Black'} out of time - hold both buttons 4 s to reset", MUTED
         else:
             msg = f"Move {int(g.get('moves_b', 0)) + 1}" if "moves_b" in g else ""
             if ex.get("last"):

@@ -73,7 +73,7 @@ def test_live_records_presses_and_flags(tmp_path):
     corners.write_text(json.dumps([inner]))
     out = str(tmp_path / "session")
     live.main(["--clock", f"http://127.0.0.1:{srv.server_address[1]}", "--video", video, "--realtime", "--headless",
-               "--corners", str(corners), "--out", out, "--boards", "1"])
+               "--corners", str(corners), "--out", out, "--boards", "1", "--photos", "1"])   # the single-photo path; tests/test_tournament_live.py covers the six-photo one
     srv.shutdown()
 
     pgn = chess.pgn.read_game(open(os.path.join(out, "board1-game1.pgn")))

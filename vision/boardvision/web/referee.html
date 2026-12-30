@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Referee</title>
+<style>
+:root{
+  --bg:#F7F5EE; --panel:#FFFFFF; --ink:#2C2C2A; --sub:#6B6862; --line:#DAD7CC;
+  --ok:#3F8F5C; --okbg:#EAF1EC; --bad:#C0503D; --badbg:#FBEAE6; --blue:#2F6FED; --amber:#E8A33D; --amberbg:#FBF1DC;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);padding:16px max(16px,env(safe-area-inset-right,0px)) 60px max(16px,env(safe-area-inset-left,0px))}
+h1{font-size:24px;margin:0 0 4px} h2{font-size:19px;margin:0 0 10px}
+.sub{color:var(--sub);font-size:14px}
+main{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.item{border:2px solid var(--amber);background:var(--amberbg);border-radius:12px;padding:12px;margin-top:10px}
+.item .why{font-weight:700}
+.photos{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.photos img{width:150px;height:150px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;max-width:30vw;max-height:30vw}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:10px 16px;cursor:pointer;min-height:48px}
+button.big{font-size:24px;font-weight:800;min-width:110px;background:var(--okbg);border-color:var(--ok)}
+button.warn{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+input,select,textarea{font:inherit;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);max-width:100%}
+textarea{width:100%;min-height:150px}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.game{border:1px solid var(--line);border-radius:12px;padding:10px}
+.game .nm{font-weight:700}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 6px;border-top:1px solid var(--line);font-size:15px}
+.ok{color:var(--ok)} .msg{min-height:1.4em;color:var(--sub)}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:9}
+.zoom img{max-width:94vw;max-height:94vh;border-radius:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--sub);gap:3px}
+</style>
+</head>
+<body>
+<main>
+  <div><h1>Referee</h1><div class="sub">Moves the camera wasn't sure of wait here. The clocks keep running. Tap the move that was played. Open the projector page at <b>/</b> on the HDMI screen.</div><div class="msg" id="msg"></div></div>
+  <section><h2>Check these moves <span class="sub" id="qcount"></span></h2><div id="queue"><div class="sub">Nothing to check.</div></div></section>
+  <section><h2>Games now</h2><div class="games" id="games"></div></section>
+  <section id="setup" hidden>
+    <h2>New tournament</h2>
+    <label>Name for the projector<input id="tname" placeholder="e.g. New Year Blitz"></label>
+    <label>Players, one per line<textarea id="names" placeholder="One name per line: first name and initial is enough"></textarea></label>
+    <div class="row" style="margin-top:10px">
+      <label>League (minutes + seconds)<span><input id="t_league_m" type="number" step="0.5" min="0.5" value="5" style="width:5em"> + <input id="t_league_i" type="number" min="0" value="3" style="width:4em"></span></label>
+      <label>Semi-finals<span><input id="t_semi_m" type="number" step="0.5" min="0.5" value="5" style="width:5em"> + <input id="t_semi_i" type="number" min="0" value="3" style="width:4em"></span></label>
+      <label>Final<span><input id="t_final_m" type="number" step="0.5" min="0.5" value="5" style="width:5em"> + <input id="t_final_i" type="number" min="0" value="3" style="width:4em"></span></label>
+      <label style="flex-direction:row;align-items:center;gap:6px;color:var(--ink)"><input type="checkbox" id="blind"> Blindfold final</label>
+    </div>
+    <div class="btns" style="margin-top:12px"><button class="primary" id="startT">Start the tournament</button></div>
+  </section>
+  <section id="tourn"><h2>Tournament <span class="sub" id="tstage"></span></h2>
+    <table id="ttable"></table>
+    <h2 style="margin-top:14px">All games</h2><table id="tgames"></table>
+    <div class="btns" style="margin-top:12px"><button id="undo">Undo the last change</button><span class="sub" id="lastchange"></span></div>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const HOW=['checkmate','resigned','time','illegal moves','agreed draw','stalemate','referee'];
+function cmd(body){
+  $('msg').textContent='…';
+  return fetch('/api/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    .then(r=>r.json()).then(j=>{$('msg').textContent=j.message||'';refresh();return j;})
+    .catch(()=>{$('msg').textContent="Couldn't reach the recorder";});
+}
+let lastQ='';
+function renderQueue(items){
+  $('qcount').textContent=items.length?`(${items.length})`:'';
+  const key=JSON.stringify(items.map(i=>i.id));
+  if(key===lastQ)return;           // don't rebuild while the referee is typing
+  lastQ=key;
+  $('queue').innerHTML=items.length?'':'<div class="sub">Nothing to check.</div>';
+  items.forEach(it=>{
+    const d=document.createElement('div'); d.className='item';
+    d.innerHTML=`<div><span class="why">${esc(it.board_name)}: ${esc(it.side)} pressed. </span>${esc(it.reason)}</div>
+      <div class="sub">${esc(it.white_name||'')} v ${esc(it.black_name||'')} · move ${esc(it.move_no)} · waiting since ${esc(it.since)}</div>
+      <div class="photos">${it.photos.map(u=>`<img src="${u}" alt="photo of the board">`).join('')}</div>
+      <div class="btns cands"></div>
+      <div class="btns" style="margin-top:8px"><input placeholder="Another move, e.g. Nf3" size="12"><button class="other">Save that move</button>
+      <button class="none">No move: ignore this press</button><button class="warn ill">Illegal move: strike, stop clocks</button></div>`;
+    const c=d.querySelector('.cands');
+    it.candidates.forEach(cd=>{const b=document.createElement('button');b.className='big';b.textContent=cd.san;b.title=`${cd.votes} photo(s)`;
+      b.onclick=()=>cmd({action:'referee',item:it.id,moves:cd.moves});c.append(b);});
+    if(!it.candidates.length)c.innerHTML='<span class="sub">No likely move: type it below, or ignore the press.</span>';
+    d.querySelector('.other').onclick=()=>cmd({action:'referee',item:it.id,san:d.querySelector('input').value.trim()});
+    d.querySelector('.none').onclick=()=>cmd({action:'referee',item:it.id,none:true});
+    d.querySelector('.ill').onclick=()=>{if(window.confirmIll===it.id){cmd({action:'referee',item:it.id,illegal:true});}else{window.confirmIll=it.id;d.querySelector('.ill').textContent='Tap again to confirm';}};
+    d.querySelectorAll('.photos img').forEach(img=>img.onclick=()=>{const z=document.createElement('div');z.className='zoom';z.innerHTML=`<img src="${img.src}">`;z.onclick=()=>z.remove();document.body.append(z);});
+    $('queue').append(d);
+  });
+}
+let lastG='';
+function renderGames(bs){
+  const key=JSON.stringify(bs.map(b=>[b.n,b.game_id,b.result,b.moves.length,b.problem]));
+  if(key===lastG)return; lastG=key;
+  $('games').innerHTML=bs.map(b=>`<div class="game" data-n="${b.n}" data-g="${b.game_id||''}">
+    <div class="nm">${esc(b.name)}${b.title?` · <span class="sub">${esc(b.title)}</span>`:''}</div>
+    <div>${esc(b.white_name||'White')} v ${esc(b.black_name||'Black')} · ${b.moves.length} plies${b.result?` · <b class="ok">${esc(b.result)}</b>`:''}</div>
+    ${b.game_id&&!b.result?`<div class="btns" style="margin-top:8px"><select class="how">${HOW.map(h=>`<option>${h}</option>`).join('')}</select>
+      <button data-r="1-0">White won</button><button data-r="1/2-1/2">Draw</button><button data-r="0-1">Black won</button></div>`:''}
+    ${b.camera?`<div class="btns" style="margin-top:6px"><button class="lk" title="After a move has been put right">Look at the board again</button>${b.moves.length?'<button class="tb">Take back the last move</button>':''}</div>`:''}
+    ${b.problem?`<div class="sub">${esc(b.problem)}</div>`:''}</div>`).join('')||'<div class="sub">No boards.</div>';
+  $('games').querySelectorAll('.game').forEach(g=>{
+    g.querySelectorAll('button[data-r]').forEach(b=>b.onclick=()=>cmd({action:'result',game:+g.dataset.g,result:b.dataset.r,how:g.querySelector('.how').value}));
+    const tb=g.querySelector('.tb'); if(tb)tb.onclick=()=>cmd({action:'takeback',board:+g.dataset.n});
+    const lk=g.querySelector('.lk'); if(lk)lk.onclick=()=>cmd({action:'look',board:+g.dataset.n});
+  });
+}
+function renderT(T){
+  $('setup').hidden=!(T&&T.stage==='setup');
+  $('tourn').hidden=!T||T.stage==='setup';
+  if(!T)return;
+  const stages={setup:'setting up',league:'league',semi:'semi-finals',final:'final',done:'finished'};
+  $('tstage').textContent=`· ${stages[T.stage]||T.stage}${T.champion?' · champion '+T.champion:''}`;
+  $('lastchange').textContent=T.last_change?`Last change: ${T.last_change}`:'';
+  $('ttable').innerHTML='<tr><th>#</th><th>Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Pts</th><th>SB</th></tr>'+
+    T.table.map(r=>`<tr><td>${r.place}</td><td>${esc(r.name)}</td><td>${r.played}</td><td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td><td><b>${r.points}</b></td><td>${r.sb}</td></tr>`).join('');
+  $('tgames').innerHTML='<tr><th>Game</th><th>White</th><th>Black</th><th>Status</th><th>Result</th></tr>'+
+    T.games.map(g=>`<tr><td>${esc(g.title)}</td><td>${esc(g.white_name)}</td><td>${esc(g.black_name)}</td><td>${g.status==='playing'?'on board '+(g.board+1):esc(g.status)}</td><td>${g.result?esc(g.result)+' <span class="sub">'+esc(g.how||'')+'</span>':''}</td></tr>`).join('');
+}
+$('startT').onclick=()=>{
+  const names=$('names').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  const t=k=>[+$('t_'+k+'_m').value,+$('t_'+k+'_i').value];
+  cmd({action:'setup',name:$('tname').value.trim(),players:names,times:{league:t('league'),semi:t('semi'),final:t('final')},blindfold_final:$('blind').checked})
+    .then(j=>{if(j&&j.ok)cmd({action:'start'});});
+};
+$('undo').onclick=()=>{if(window.confirmUndo){cmd({action:'undo'});window.confirmUndo=false;$('undo').textContent='Undo the last change';}else{window.confirmUndo=true;$('undo').textContent='Tap again to undo';}};
+function refresh(){fetch('/api/hub',{cache:'no-store'}).then(r=>r.json()).then(s=>{renderQueue(s.referee||[]);renderGames(s.boards||[]);renderT(s.tournament);}).catch(()=>{});}
+refresh(); setInterval(refresh,1000);
+</script>
+</body>
+</html>

@@ -68,6 +68,7 @@ class TrackerConfig:
     change_max_cost: float = 1.2    # largest mismatch accepted for a move in change mode
     change_min_margin: float = 0.8  # best move must beat the runner-up by this much in change mode
     busy_squares: int = 8           # more strongly changed squares than this: something is still in the way
+    out_of_turn: bool = True        # refuse two moves at one press when the last is the other player's (D-pending, 30 Dec)
     # Edge watch: a reaching arm crosses the board's edge on a player's side (the rank 1 and rank 8 edges), so
     # while the strip of table there looks different from normal, nothing is read. Neighbouring boards sit on the
     # other two sides, so their players' hands do not hold this board up.
@@ -191,11 +192,11 @@ class BoardTracker:
         for mv in moves:
             san = self.board.san(mv)
             self.board.push(mv)
-            ev = MoveEvent(len(self.board.move_stack), san, mv.uci(), t, 0.0, 0.0, [note])
+            ev = MoveEvent(len(self.board.move_stack), san, mv.uci(), t, 0.0, 0.0, [note] if note else [])
             self.moves.append(ev)
         self._ref = patches(top)
         self.candidates = []
-        self.notes.append(f"{t:.1f}s {ev.san if ev else '?'} {note}")
+        self.notes.append(f"{t:.1f}s {ev.san if ev else '?'} {note or 'read'}")
         return ev
 
     def undo(self, t: float) -> str | None:
@@ -223,10 +224,75 @@ class BoardTracker:
         before = len(self.moves)
         self.candidates = []
         ev = self._read_change(top, t)
+        added = self.moves[before:]
+        if self.cfg.out_of_turn and len(added) == 2 and (self.board.turn == chess.WHITE) == white_pressed:
+            # One press means one move by the player who pressed. Two moves read whose last one is by the
+            # OTHER player means that player moved twice (the Pi ignores their second press, so it never
+            # reached us). Seen in David's 29 Dec photos: Black played Qxd5 then Nc6 with no White move between.
+            extra = added[-1]
+            self.board.pop()
+            self.board.pop()
+            del self.moves[before:]
+            self._ref = self._refs.pop()
+            self.candidates = []                  # the pair it read is not a move to offer the referee
+            who = "White" if not white_pressed else "Black"
+            self.notes.append(f"{t:.1f}s FLAG out of turn: {who} moved twice ({extra.san} was played out of turn)")
+            self._prev = self._small(top)
+            return None
         if ev is None and len(self.moves) == before:
             self.notes.append(f"{t:.1f}s FLAG clock pressed but no move could be read: check the board")
         self._prev = self._small(top)
         return ev
+
+    def watch(self, top: np.ndarray, t: float, still: float = 1.0) -> str | None:
+        """Between presses: has the player who just pressed moved AGAIN? Returns a flag note, or None.
+
+        Why: the Pi ignores a press by the player who isn't to move, so a second move by the same player sends
+        no press at all, and nothing would be read until the opponent's next press. So the board is watched:
+        once the changes have stayed the same for `still` seconds (no hand moving), they are compared with the
+        moves of both players. A fit to the side to move is normal (moved, not pressed yet); a fit only to the
+        player who has just moved means they moved out of turn.
+        """
+        if self._ref is None:
+            return None
+        z = self._z(top, self._ref)
+        strong = frozenset(np.flatnonzero(z.reshape(-1) > self.cfg.change_z).tolist())
+        if not strong or len(strong) > self.cfg.busy_squares:
+            self._watch_key = None
+            return None
+        if strong != getattr(self, "_watch_key", None):
+            self._watch_key, self._watch_since = strong, t
+            return None
+        if t - self._watch_since < still or strong == getattr(self, "_watch_done", None):
+            return None
+        self._watch_done = strong
+        mine = self._change_candidates(z)
+        if mine and mine[0][0] <= self.cfg.change_max_cost:
+            return None
+        flipped = self.board.copy(stack=False)
+        flipped.turn = not flipped.turn
+        flipped.ep_square = None
+        saved, self.board = self.board, flipped
+        try:
+            theirs = sorted(((self._change_cost(z, self._expected([mv])), mv) for mv in flipped.legal_moves
+                             if mv.promotion in (None, chess.QUEEN)), key=lambda x: x[0])
+            if not theirs or theirs[0][0] > self.cfg.change_max_cost:
+                return None
+            margin = theirs[1][0] - theirs[0][0] if len(theirs) > 1 else 99.0
+            if margin < self.cfg.change_min_margin:
+                return None
+            san = flipped.san(theirs[0][1])
+        finally:
+            self.board = saved
+        who = "White" if flipped.turn == chess.WHITE else "Black"
+        note = f"{t:.1f}s FLAG out of turn: {who} moved again ({san}) before the other player moved"
+        self.candidates = []
+        self.notes.append(note)
+        return note
+
+    def back_to_reference(self, top: np.ndarray) -> bool:
+        """True when the board looks as it did at the last accepted move (an out-of-turn move put right)."""
+        return self._ref is not None and int((self._z(top, self._ref) > self.cfg.change_z).sum()) == 0
 
     # ---- change mode ---------------------------------------------------
     def _z(self, top: np.ndarray, ref: np.ndarray) -> np.ndarray:

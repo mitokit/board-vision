@@ -7,3 +7,6 @@ ios/*.xcodeproj/
 ios/BoardCam/Info.plist
 session/
 session*/
+vision/boardvision/web/pieces.json
+vision/tournaments/
+tournaments/

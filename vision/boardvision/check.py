@@ -209,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
                 except Exception as e:
                     paused_ok = False
                     rep.result("stop clocks", "FAIL", f"pause failed: {str(e)[:60]}")
-            rep.say(f"  Now hold both of board {i + 1}'s buttons for 1.5 s to reset it (or wait 10 s to leave it).")
+            rep.say(f"  Now hold both of board {i + 1}'s buttons for 4 s to reset it (or wait 10 s to leave it).")
             wait_for(lambda s: s["boards"][i]["state"] == "idle", 10, base)
         if paused_ok is None:
             rep.result("stop clocks", "SKIP", "no board was running to try it on")
@@ -233,12 +233,15 @@ def main(argv: list[str] | None = None) -> int:
         try:
             import cv2
             api = cv2.CAP_AVFOUNDATION if sys.platform == "darwin" else cv2.CAP_ANY
-            idx = a.camera if a.camera is not None else 1
+            idx = a.camera if a.camera is not None else 0
             cap = cv2.VideoCapture(idx, api)
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920)
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
-            ok, frame = cap.read() if cap.isOpened() else (False, None)
-            for _ in range(10):         # the first frames from a phone camera can be dark while it adjusts
+            from .live import first_frame
+            rep.say(f"  Waiting for camera {idx} to send a picture (up to 15 s)...")
+            frame = first_frame(cap, 15.0)       # the iPhone can take several seconds to start sending
+            ok = frame is not None
+            for _ in range(10 if ok else 0):         # the first frames from a phone camera can be dark while it adjusts
                 ok2, f2 = cap.read()
                 if ok2:
                     ok, frame = ok2, f2

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tournament</title>
+<style>
+/* The chess trainer's look (Line Viewer, Oct 2026): page #F7F5EE, squares #F3F3F4 / #6A9B41, last move outlined
+   in #2F6FED, system fonts. Sized for a projector: big names, big clocks, the moves easy to read from the back. */
+:root{
+  --bg:#F7F5EE; --panel:#FFFFFF; --ink:#2C2C2A; --sub:#6B6862; --line:#DAD7CC;
+  --ok:#3F8F5C; --okbg:#EAF1EC; --bad:#C0503D; --blue:#2F6FED; --amber:#E8A33D; --amberbg:#FBF1DC;
+  --sql:#F3F3F4; --sqd:#6A9B41;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+}
+:root[data-theme="dark"]{
+  --bg:#1C1B18; --panel:#26241F; --ink:#EDEAE2; --sub:#A7A399; --line:#3A372F;
+  --ok:#5CBB7E; --okbg:#20301F; --bad:#E17A63; --blue:#6E9BFF; --amberbg:#3A3220; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--font)}
+.top{display:flex;align-items:baseline;gap:24px;padding:14px 28px 8px}
+.top h1{margin:0;font-size:34px;letter-spacing:-.01em}
+.top .stage{font-size:22px;color:var(--sub)}
+.top .clock{margin-left:auto;font-size:22px;color:var(--sub);font-variant-numeric:tabular-nums}
+.wrap{display:grid;grid-template-columns:1fr 380px;gap:20px;padding:0 28px 20px;height:calc(100% - 64px)}
+.boards{display:grid;gap:18px;align-content:start;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));overflow:hidden}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card .head{display:flex;align-items:center;gap:10px}
+.card .dot{width:16px;height:16px;border-radius:50%;flex:none}
+.card .bname{font-weight:700;font-size:20px}
+.card .title{color:var(--sub);font-size:16px;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:10px;font-size:22px}
+.player .who{font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player .side{font-size:14px;color:var(--sub);width:44px;flex:none}
+.player .time{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700;font-size:30px}
+.player.on{background:var(--okbg);outline:2px solid var(--ok)}
+.player.low .time{color:var(--bad)}
+.body{display:flex;gap:14px;min-width:0}
+.bd{display:grid;grid-template-columns:repeat(8,var(--sq));grid-template-rows:repeat(8,var(--sq));border:1px solid var(--line);flex:none}
+.sq{width:var(--sq);height:var(--sq);display:flex;align-items:center;justify-content:center;position:relative}
+.sq.l{background:var(--sql)} .sq.d{background:var(--sqd)}
+.sq.last{box-shadow:inset 0 0 0 3px var(--blue)}
+.sq img{width:auto;max-width:92%;object-fit:contain;pointer-events:none}
+.sq .g{font-size:calc(var(--sq)*.8);line-height:1}
+.sq .co{position:absolute;font-size:10px;font-weight:600;opacity:.8}
+.sq .co.f{right:2px;bottom:1px} .sq .co.r{left:2px;top:1px}
+.sq.l .co{color:var(--sqd)} .sq.d .co{color:var(--sql)}
+.moves{flex:1;min-width:0;overflow:hidden;font-size:20px;line-height:1.45;display:flex;flex-direction:column;justify-content:flex-end}
+.moves .row{display:grid;grid-template-columns:2.6em 1fr 1fr;gap:4px}
+.moves .n{color:var(--sub)}
+.moves .m.cur{background:var(--amberbg);border-radius:6px;padding:0 4px;font-weight:700}
+.moves .m.wait{color:var(--amber);font-weight:700}
+.moves .none{color:var(--sub);font-size:16px}
+.result{font-size:22px;font-weight:700;color:var(--ok)}
+.nocam{color:var(--sub);font-size:15px}
+.side-panel{display:flex;flex-direction:column;gap:16px;min-width:0;overflow:hidden}
+.side-panel section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.side-panel h2{margin:0 0 8px;font-size:20px}
+table{width:100%;border-collapse:collapse;font-size:19px;font-variant-numeric:tabular-nums}
+th{font-size:14px;color:var(--sub);text-align:right;font-weight:600;padding:2px 4px}
+td{padding:4px;text-align:right;border-top:1px solid var(--line)}
+td.nm,th.nm{text-align:left}
+td.pts{font-weight:800}
+.next div{font-size:18px;padding:3px 0;border-top:1px solid var(--line)}
+.next div:first-child{border-top:0}
+.champ{background:var(--okbg);border:2px solid var(--ok);border-radius:14px;padding:16px;font-size:30px;font-weight:800;text-align:center}
+.empty{color:var(--sub);font-size:22px;padding:40px}
+</style>
+</head>
+<body>
+<div class="top"><h1 id="tname">Tournament</h1><span class="stage" id="stage"></span><span class="clock" id="now"></span></div>
+<div class="wrap">
+  <div class="boards" id="boards"><div class="empty">Waiting for the recorder…</div></div>
+  <div class="side-panel">
+    <div id="champ"></div>
+    <section><h2>Table</h2><table id="table"><tr><th class="nm">Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Pts</th></tr></table></section>
+    <section class="next"><h2>Up next</h2><div id="next"><div>—</div></div></section>
+    <section class="next"><h2>Results</h2><div id="done"><div>—</div></div></section>
+  </div>
+</div>
+<script>
+// Pieces: the trainer's own pictures (pieces.json, copied from the Line Viewer), or plain chess glyphs if the
+// file isn't there. Sizes as the trainer scales them.
+const SCALE={p:70,n:83,b:84,r:77,q:83,k:86};
+const GLYPH={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+let IMG=null;
+fetch('/pieces.json').then(r=>r.ok?r.json():null).then(j=>{IMG=j;}).catch(()=>{});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+if(new URLSearchParams(location.search).get('theme')==='dark')document.documentElement.dataset.theme='dark';
+
+function boardHTML(fen,last){
+  const rows=(fen||'8/8/8/8/8/8/8/8').split(' ')[0].split('/');
+  let h='';
+  rows.forEach((row,ri)=>{
+    let fi=0;
+    for(const ch of row){
+      if(/\d/.test(ch)){for(let k=0;k<+ch;k++){h+=sq(ri,fi,null,last);fi++;}}
+      else{h+=sq(ri,fi,ch,last);fi++;}
+    }
+  });
+  return h;
+}
+function sq(ri,fi,p,last){
+  const name='abcdefgh'[fi]+(8-ri);
+  const cls='sq '+((ri+fi)%2===0?'l':'d')+(last&&(last[0]===name||last[1]===name)?' last':'');
+  let inner='';
+  if(p){
+    const c=p===p.toUpperCase()?'w':'b',t=p.toLowerCase();
+    inner=IMG&&IMG[c]&&IMG[c][t]?`<img src="${IMG[c][t]}" style="height:${SCALE[t]}%" alt="">`:`<span class="g">${GLYPH[p]}</span>`;
+  }
+  if(ri===7)inner+=`<span class="co f">${'abcdefgh'[fi]}</span>`;
+  if(fi===0)inner+=`<span class="co r">${8-ri}</span>`;
+  return `<div class="${cls}">${inner}</div>`;
+}
+function movesHTML(b){
+  const mv=b.moves||[], wait=b.waiting||0;
+  if(!mv.length&&!wait)return `<div class="none">${b.camera?'No moves yet':'No camera on this board: clock only'}</div>`;
+  const all=mv.map(s=>({s,w:false})).concat(Array.from({length:wait},()=>({s:'?',w:true})));
+  const start=(b.first_ply||0);
+  let h='',rows=[];
+  for(let k=0;k<all.length;k++){
+    const ply=start+k, num=Math.floor(ply/2)+1, white=ply%2===0;
+    if(white||!rows.length)rows.push({num,w:white?all[k]:null,b:white?null:all[k]});
+    else rows[rows.length-1].b=all[k];
+  }
+  rows.slice(-12).forEach((r,i,arr)=>{
+    const cell=(x,isLast)=>x?`<span class="m${x.w?' wait':''}${isLast&&!x.w?' cur':''}">${esc(x.s)}</span>`:'<span></span>';
+    const lastRow=i===arr.length-1;
+    h+=`<div class="row"><span class="n">${r.num}.</span>${cell(r.w,lastRow&&!r.b)}${cell(r.b,lastRow)}</div>`;
+  });
+  return h;
+}
+function render(s){
+  const T=s.tournament;
+  $('tname').textContent=T?T.name:'Board vision';
+  const stages={setup:'Setting up',league:'League: everyone plays everyone',semi:'Semi-finals',final:'The Final',done:'Finished'};
+  $('stage').textContent=T?(stages[T.stage]||T.stage):'';
+  const bs=s.boards||[];
+  const cols=bs.length<=1?1:bs.length<=4?2:3;
+  const box=$('boards'); box.style.setProperty('--cols',cols);
+  const sqpx=Math.floor(Math.min((box.clientWidth/cols-260)/8,(box.clientHeight/Math.ceil(Math.max(bs.length,1)/cols)-190)/8,64));
+  box.style.setProperty('--sq',Math.max(sqpx,22)+'px');
+  box.innerHTML=bs.length?bs.map(b=>{
+    const on=s=>b.state==='running'&&b.active===s;
+    const low=t=>/^0:[0-2]\d$/.test(t||'');
+    const pl=(side,label,name,time)=>`<div class="player${on(side)?' on':''}${low(time)?' low':''}"><span class="side">${label}</span><span class="who">${esc(name||'—')}</span><span class="time">${esc(time||'')}</span></div>`;
+    return `<div class="card"><div class="head"><span class="dot" style="background:${esc(b.colour||'#888')}"></span><span class="bname">${esc(b.name)}</span><span class="title">${esc(b.title||'')}</span></div>
+      ${pl('B','Black',b.black_name,b.black_time)}
+      <div class="body">${b.camera?`<div class="bd">${boardHTML(b.fen,b.last)}</div>`:''}<div class="moves">${movesHTML(b)}</div></div>
+      ${pl('W','White',b.white_name,b.white_time)}
+      ${b.result?`<div class="result">${esc(b.result)}</div>`:''}</div>`;
+  }).join(''):'<div class="empty">No boards yet</div>';
+  // the table and what's next
+  if(T){
+    $('table').innerHTML='<tr><th class="nm">Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Pts</th></tr>'+
+      T.table.map(r=>`<tr><td class="nm">${r.place}. ${esc(r.name)}</td><td>${r.played}</td><td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td><td class="pts">${r.points}</td></tr>`).join('');
+    const wait=T.games.filter(g=>g.status==='waiting').slice(0,6);
+    $('next').innerHTML=wait.length?wait.map(g=>`<div>${esc(g.white_name)} v ${esc(g.black_name)} <span style="color:var(--sub)">· ${esc(g.title)}</span></div>`).join(''):'<div>—</div>';
+    const done=T.games.filter(g=>g.status==='done').slice(-6).reverse();
+    $('done').innerHTML=done.length?done.map(g=>`<div>${esc(g.white_name)} <b>${esc(g.result.replace('1/2-1/2','½-½'))}</b> ${esc(g.black_name)} <span style="color:var(--sub)">· ${esc(g.how||'')}</span></div>`).join(''):'<div>—</div>';
+    $('champ').innerHTML=T.champion?`<div class="champ">🏆 ${esc(T.champion)}</div>`:'';
+  }
+}
+function tick(){
+  $('now').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  fetch('/api/hub',{cache:'no-store'}).then(r=>r.json()).then(render).catch(()=>{});
+}
+tick(); setInterval(tick,500);
+</script>
+</body>
+</html>

@@ -421,7 +421,7 @@ function showRound() {
   box.innerHTML = '';
   $('rTitle').textContent = `Round ${r.n} of ${T.totalRounds}: ${PRESETS[r.preset].name}`;
   $('rSub').textContent = speedText(pr) + (r.bye !== null ? ` ${P(r.bye).name} sits out this round and commentates (${fmtPts(byePoints())} point${byePoints() === 1 ? '' : 's'}).` : '');
-  r.matches.forEach((m, k) => box.appendChild(matchCard(m, `Match ${k + 1}`, `Round ${r.n} · match ${k + 1}`, pr)));
+  r.matches.forEach((m, k) => box.appendChild(matchCard(m, `Match ${k + 1}`, `Round ${r.n} of ${T.totalRounds} · ${PRESETS[r.preset].name} · match ${k + 1}`, pr, k)));
   const done = roundDone(r);
   $('rNext').disabled = !done;
   $('rNext').textContent = !done ? 'Enter every result to carry on'
@@ -437,7 +437,7 @@ function resText(m, k) {
   const white = k === 'A' ? m.x : m.y, winner = res === 'x' ? m.x : m.y;
   return `${P(winner).name} won with ${winner === white ? 'White' : 'Black'}`;
 }
-function matchCard(m, label, clockTitle, pr) {
+function matchCard(m, label, clockTitle, pr, k = 0) {
   const d = document.createElement('div'); d.className = 'card';
   const x = P(m.x).name, y = P(m.y).name, done = matchDone(m);
   d.innerHTML = `<p class="vs"></p><p class="sub"></p><div class="acts"></div>`;
@@ -450,7 +450,47 @@ function matchCard(m, label, clockTitle, pr) {
   const enter = document.createElement('button'); enter.className = 'btn'; enter.textContent = done ? 'Change result' : 'Enter result';
   enter.addEventListener('click', () => openResults(m, clockTitle, {}));
   d.querySelector('.acts').append(play, enter);
+  if (CLOCK) {
+    // Opened from the Pi: send this match to two of the clock's boards (match 1 to boards 1 and 2, match 2 to 3 and 4)
+    const note = document.createElement('p'); note.className = 'hint';
+    if (2 * k + 1 < 4) {
+      const send = document.createElement('button'); send.className = 'btn'; send.textContent = 'Send to the clock';
+      const a = 2 * k, b = 2 * k + 1;
+      send.addEventListener('click', () => sendToClock([
+        {board:a, white:x, black:y, pr, tag:`${clockTitle} · board A`},
+        {board:b, white:y, black:x, pr, tag:`${clockTitle} · board B`}], note));
+      d.querySelector('.acts').append(send);
+      note.textContent = `Board A goes to ${clockName(a)}, board B to ${clockName(b)}.`;
+    } else {
+      note.textContent = 'The clock has four boards, so this match plays on a phone.';
+    }
+    d.append(note);
+  }
   return d;
+}
+
+/* ---------- the Pi clock (when this page is opened from the Pi at /squeeze) ---------- */
+// Only a page served by the Pi itself may talk to it, so these buttons appear there and nowhere else
+// (the claude.ai copy and a phone on its own keep working as before).
+let CLOCK = null;
+const clockName = i => (CLOCK && CLOCK.names[i]) ? `${CLOCK.names[i]} (clock board ${i + 1})` : `clock board ${i + 1}`;
+function detectClock() {
+  if (location.protocol !== 'http:' || !/\/squeeze/.test(location.pathname)) return;
+  fetch('/api/state', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(st => {
+    if (!st || !Array.isArray(st.boards)) return;
+    CLOCK = {names:st.boards.map(b => b.name)};
+    if (!$('round').hidden) showRound();
+  }).catch(() => {});
+}
+function sendToClock(list, note) {
+  const body = {boards:list.map(g => ({board:g.board, white:g.white, black:g.black, white_minutes:g.pr.w,
+    black_minutes:g.pr.b, inc:g.pr.inc, event:g.tag}))};
+  note.textContent = 'Sending…';
+  fetch('/api/round', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
+    .then(r => r.json().then(j => ({ok:r.ok, j})))
+    .then(({ok, j}) => { note.textContent = ok ? `On the clock: ${list.map(g => `${clockName(g.board)}: ${g.white} White, ${g.black} Black`).join('; ')}. Black presses to start.`
+                                              : `The clock said no: ${j.error || 'unknown problem'}`; })
+    .catch(() => { note.textContent = "Couldn't reach the clock. Is the phone on the clock's WiFi?"; });
 }
 function renderStandings(tbl) {
   const s = standings();
@@ -499,6 +539,12 @@ function showFinal() {
     const enter = document.createElement('button'); enter.className = 'btn'; enter.textContent = 'Enter result';
     enter.addEventListener('click', () => openArmResults({}));
     d.querySelector('.acts').append(play, enter);
+    if (CLOCK) {
+      const send = document.createElement('button'); send.className = 'btn'; send.textContent = 'Send to the clock';
+      const note = document.createElement('p'); note.className = 'hint'; note.textContent = `Plays on ${clockName(0)}.`;
+      send.addEventListener('click', () => sendToClock([{board:0, white:P(A.white).name, black:P(A.black).name, pr, tag:'Armageddon'}], note));
+      d.querySelector('.acts').append(send); d.append(note);
+    }
     box.appendChild(d);
   }
   show('round');
@@ -966,4 +1012,5 @@ async function keepAwake() { try { if ('wakeLock' in navigator) wake = await nav
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && C && C.started) keepAwake(); });
 
 goHome();
+detectClock();
 </script>

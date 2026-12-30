@@ -31,3 +31,29 @@ corners of the 8x8 squares, clockwise from top-left).
 
 Output per board: the moves, a PGN with `[%emt]` (time taken) on every move, time totals per side, and notes
 explaining any moment it was unsure.
+
+## Tournament on the Mac (30 Dec prototype)
+
+The Pi keeps the clocks; the Mac watches the boards, runs the tournament and serves two pages.
+
+```
+cd vision
+python3 -m boardvision.live --clock http://192.168.8.214:8080 --camera 0 --boards 2 \
+    --names "Dark Star,Non Filtrato" --colours "red,blue" --tournament newyear
+```
+
+- Projector (Mac HDMI, full screen): http://localhost:8090/ shows live boards, move lists, the table and who plays next.
+- Referee (Mac screen): http://localhost:8090/referee enters players, starts the tournament, answers the camera's
+  unsure moves (six photos and the likely moves as buttons; the clocks keep running), and records results.
+- Format: everyone plays everyone; then semi-finals 1 v 4 and 2 v 3, two games at once with colours swapped;
+  then a one-game final (blindfold if ticked). Level matches go to Armageddon (White 4 min, Black 3, draw = Black).
+- Everything is saved in `tournaments/<name>/` after every change (tournament.json, a history copy of each version,
+  and one PGN per game). "Undo the last change" goes back one version. Kept out of git.
+- `web/pieces.json` (the trainer's piece pictures) is kept out of git: their licence is not known. Without it the
+  pages draw the pieces as chess symbols.
+- Several Pis: `--clock http://pi1:8080,http://pi2:8080` (boards 1–4 on the first, 5–8 on the second).
+
+`pi-clock/` holds the Pi's clock program (deploy with `pi-clock/deploy.sh`).
+
+Tested only on made-up videos and a fake Pi (`python3 -m pytest -q tests`: 62 passed, 30 Dec). Not yet run on the
+real boards.
